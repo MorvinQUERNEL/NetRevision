@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 // framer-motion animations are handled per-page for compatibility with nested routes
 import { useAuthStore } from './stores/authStore'
@@ -7,6 +7,7 @@ import { useLangStore } from './stores/langStore'
 import { useProgressStore } from './stores/progressStore'
 import { useNoteStore } from './stores/noteStore'
 import { useFormationStore } from './stores/formationStore'
+import { useSubscriptionStore } from './stores/subscriptionStore'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import FormationLayout from './components/FormationLayout'
@@ -43,7 +44,6 @@ import Challenges from './pages/Challenges'
 import DuelMode from './pages/DuelMode'
 import NetworkDiagram from './pages/NetworkDiagram'
 import Analytics from './pages/Analytics'
-import AdminDashboard from './pages/AdminDashboard'
 import Forum from './pages/Forum'
 import Blog from './pages/Blog'
 import BlogArticle from './pages/BlogArticle'
@@ -67,8 +67,70 @@ import ExportData from './pages/ExportData'
 import TrainerDashboard from './pages/TrainerDashboard'
 import UserLevels from './pages/UserLevels'
 import MegaExam from './pages/MegaExam'
+import LiveCodeEditor from './pages/LiveCodeEditor'
 import LandingPage from './pages/LandingPage'
 import FormationCatalog from './pages/FormationCatalog'
+import Checkout from './pages/Checkout'
+import PaymentSuccess from './pages/PaymentSuccess'
+import PaymentCancel from './pages/PaymentCancel'
+
+// Admin — lazy chunks (non téléchargés pour les non-admins)
+const AdminLayout = lazy(() =>
+  import('./components/admin/AdminLayout').then((m) => ({ default: m.AdminLayout }))
+)
+const RequireRole = lazy(() =>
+  import('./components/admin/RequireRole').then((m) => ({ default: m.RequireRole }))
+)
+const AdminPages = {
+  StatsDashboard: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.StatsDashboard }))
+  ),
+  UsersList: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.UsersList }))
+  ),
+  UserDetail: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.UserDetail }))
+  ),
+  ContentHub: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ContentHub }))
+  ),
+  ContentChaptersList: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ContentChaptersList }))
+  ),
+  ContentChapterEdit: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ContentChapterEdit }))
+  ),
+  ContentQuizzesList: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ContentQuizzesList }))
+  ),
+  ContentExamsList: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ContentExamsList }))
+  ),
+  ContentGlossary: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ContentGlossary }))
+  ),
+  ContentFlashcards: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ContentFlashcards }))
+  ),
+  FormationsAdmin: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.FormationsAdmin }))
+  ),
+  SubscriptionsList: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.SubscriptionsList }))
+  ),
+  ModerationQueue: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.ModerationQueue }))
+  ),
+  BadgesAdmin: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.BadgesAdmin }))
+  ),
+  AuditLogPage: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.AuditLogPage }))
+  ),
+  RolesAdmin: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.RolesAdmin }))
+  ),
+}
 
 function CourseRedirect() {
   const { slug } = useParams<{ slug: string }>()
@@ -108,6 +170,7 @@ export default function App() {
   const lang = useLangStore((s) => s.lang)
   const loadProgress = useProgressStore((s) => s.load)
   const loadNotes = useNoteStore((s) => s.loadAll)
+  const fetchSubscriptionStatus = useSubscriptionStore((s) => s.fetchSubscriptionStatus)
   const currentFormation = useFormationStore((s) => s.currentFormation)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -127,8 +190,9 @@ export default function App() {
     if (isAuthenticated) {
       loadProgress()
       loadNotes()
+      fetchSubscriptionStatus()
     }
-  }, [isAuthenticated, loadProgress, loadNotes])
+  }, [isAuthenticated, loadProgress, loadNotes, fetchSubscriptionStatus])
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -184,12 +248,14 @@ export default function App() {
                 <Route path="quiz-aleatoire" element={<RandomQuiz />} />
                 <Route path="revision-espacee" element={<SpacedRepetition />} />
                 <Route path="schemas-reseau" element={<NetworkDiagram />} />
+                <Route path="editeur-live" element={<LiveCodeEditor />} />
                 <Route path="export" element={<ExportData />} />
                 {/* Formation-specific game/feature routes */}
                 <Route path="mini-jeux" element={<MiniGames />} />
                 <Route path="mini-jeux/route-packet" element={<RouteThePacket />} />
                 <Route path="mini-jeux/match-port" element={<MatchThePort />} />
                 <Route path="mini-jeux/build-header" element={<BuildTheHeader />} />
+                <Route path="mini-jeux/*" element={<MiniGames />} />
                 <Route path="survie" element={<SurvivalMode />} />
                 <Route path="duel" element={<DuelMode />} />
                 <Route path="ctf" element={<CTFChallenge />} />
@@ -201,17 +267,178 @@ export default function App() {
                 <Route path="formateur" element={<TrainerDashboard />} />
               </Route>
 
+              {/* Payment routes */}
+              <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
+              <Route path="/payment/success" element={<ProtectedRoute><PaymentSuccess /></ProtectedRoute>} />
+              <Route path="/payment/cancel" element={<ProtectedRoute><PaymentCancel /></ProtectedRoute>} />
+
               {/* Global routes (no formation prefix needed) */}
               <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
               <Route path="/badges" element={<ProtectedRoute><Badges /></ProtectedRoute>} />
               <Route path="/profil" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
               <Route path="/notes" element={<ProtectedRoute><Notes /></ProtectedRoute>} />
-              <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
               <Route path="/forum" element={<ProtectedRoute><Forum /></ProtectedRoute>} />
+
+              {/* Routes admin — lazy, guard ROLE_ADMIN */}
+              <Route
+                element={
+                  <Suspense fallback={<div style={{ minHeight: '100vh', background: 'var(--bg-primary)' }} />}>
+                    <RequireRole role="ROLE_ADMIN" />
+                  </Suspense>
+                }
+              >
+                <Route
+                  path="/admin"
+                  element={
+                    <Suspense fallback={null}>
+                      <AdminLayout />
+                    </Suspense>
+                  }
+                >
+                  <Route
+                    index
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.StatsDashboard />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="users"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.UsersList />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="users/:id"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.UserDetail />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="content"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ContentHub />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="content/chapters"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ContentChaptersList />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="content/chapters/:id"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ContentChapterEdit />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="content/quizzes"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ContentQuizzesList />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="content/exams"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ContentExamsList />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="content/glossary"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ContentGlossary />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="content/flashcards"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ContentFlashcards />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="formations"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.FormationsAdmin />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="subscriptions"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.SubscriptionsList />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="moderation"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.ModerationQueue />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="badges"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.BadgesAdmin />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="audit-log"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.AuditLogPage />
+                      </Suspense>
+                    }
+                  />
+                  {/* Route roles — ROLE_SUPER_ADMIN uniquement */}
+                  <Route
+                    element={
+                      <Suspense fallback={null}>
+                        <RequireRole role="ROLE_SUPER_ADMIN" fallback="/admin" />
+                      </Suspense>
+                    }
+                  >
+                    <Route
+                      path="roles"
+                      element={
+                        <Suspense fallback={null}>
+                          <AdminPages.RolesAdmin />
+                        </Suspense>
+                      }
+                    />
+                  </Route>
+                </Route>
+              </Route>
               <Route path="/niveaux" element={<ProtectedRoute><UserLevels /></ProtectedRoute>} />
               <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
               <Route path="/partage" element={<ProtectedRoute><ShareProgress /></ProtectedRoute>} />
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/home" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
 
               {/* Backward-compatible redirects (old URLs → new formation-prefixed URLs) */}
               <Route path="/cours" element={<Navigate to="/reseaux" replace />} />
