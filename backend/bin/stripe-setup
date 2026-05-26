@@ -1,0 +1,518 @@
+#!/usr/bin/env php
+<?php
+/**
+ * Stripe Products & Prices Setup Script for NetRevision
+ *
+ * Creates the required Stripe products and prices, then outputs
+ * the environment variables to add to .env
+ *
+ * Usage:
+ *   php bin/stripe-setup              # Interactive setup (prompts for keys)
+ *   php bin/stripe-setup --live       # Use live keys from .env
+ *   php bin/stripe-setup --test       # Use test keys from .env
+ *   php bin/stripe-setup --verify     # Verify existing configuration
+ *   php bin/stripe-setup --webhook    # Also create webhook endpoint
+ */
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use Stripe\Stripe;
+use Stripe\Product;
+use Stripe\Price;
+use Stripe\WebhookEndpoint;
+
+// ─── Configuration ──────────────────────────────────────────────────────
+
+const PRODUCT_NAME = 'NetRevision Premium';
+const PRODUCT_DESCRIPTION = 'Accès complet à tous les cours, quiz, examens et outils de NetRevision (87 chapitres, 2 formations)';
+const MONTHLY_PRICE_CENTS = 1999;  // 19.99€
+const YEARLY_PRICE_CENTS = 14900;  // 149.00€
+const CURRENCY = 'eur';
+const WEBHOOK_URL = 'https://netrevision.fr/api/subscription/webhook';
+const WEBHOOK_EVENTS = [
+    'customer.subscription.created',
+    'customer.subscription.updated',
+    'customer.subscription.deleted',
+    'invoice.payment_succeeded',
+    'invoice.payment_failed',
+];
+
+// ─── Helper functions ───────────────────────────────────────────────────
+
+function output(string $message, string $type = 'info'): void
+{
+    $colors = [
+        'info'    => "\033[0;36m",   // cyan
+        'success' => "\033[0;32m",   // green
+        'warning' => "\033[0;33m",   // yellow
+        'error'   => "\033[0;31m",   // red
+        'header'  => "\033[1;35m",   // bold magenta
+        'reset'   => "\033[0m",
+    ];
+
+    $prefix = match ($type) {
+        'success' => '[OK] ',
+        'warning' => '[WARN] ',
+        'error'   => '[ERR] ',
+        'header'  => '',
+        default   => '> ',
+    };
+
+    echo $colors[$type] . $prefix . $message . $colors['reset'] . PHP_EOL;
+}
+
+function prompt(string $question, string $default = ''): string
+{
+    $defaultHint = $default ? " [$default]" : '';
+    echo "\033[0;33m? \033[0m{$question}{$defaultHint}: ";
+    $input = trim(fgets(STDIN));
+    return $input ?: $default;
+}
+
+function loadEnvFile(): array
+{
+    $envFile = dirname(__DIR__) . '/.env';
+    $vars = [];
+    if (file_exists($envFile)) {
+        foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            if (str_starts_with($line, '#')) continue;
+            if (!str_contains($line, '=')) continue;
+            [$key, $value] = explode('=', $line, 2);
+            $vars[trim($key)] = trim($value);
+        }
+    }
+    return $vars;
+}
+
+function isPlaceholder(string $value): bool
+{
+    return str_contains(strtolower($value), 'placeholder')
+        || str_contains($value, 'your_')
+        || $value === '';
+}
+
+function validateStripeKey(string $key, string $type): bool
+{
+    return match ($type) {
+        'secret'      => str_starts_with($key, 'sk_test_') || str_starts_with($key, 'sk_live_'),
+        'publishable' => str_starts_with($key, 'pk_test_') || str_starts_with($key, 'pk_live_'),
+        default       => false,
+    };
+}
+
+function isLiveMode(string $key): bool
+{
+    return str_contains($key, '_live_');
+}
+
+// ─── Commands ───────────────────────────────────────────────────────────
+
+function verifyConfiguration(string $secretKey): bool
+{
+    Stripe::setApiKey($secretKey);
+    $mode = isLiveMode($secretKey) ? 'LIVE' : 'TEST';
+
+    output("Verifying Stripe configuration ({$mode} mode)...", 'header');
+
+    $allGood = true;
+
+    // Check products
+    try {
+        $products = Product::search(['query' => "name:'" . PRODUCT_NAME . "' AND active:'true'"]);
+        if (count($products->data) === 0) {
+            output("Product '" . PRODUCT_NAME . "' not found", 'warning');
+            $allGood = false;
+        } else {
+            $product = $products->data[0];
+            output("Product found: {$product->id} — {$product->name}", 'success');
+
+            // Check prices
+            $prices = Price::all(['product' => $product->id, 'active' => true]);
+            $monthlyFound = false;
+            $yearlyFound = false;
+
+            foreach ($prices->data as $price) {
+                if ($price->recurring?->interval === 'month' && $price->unit_amount === MONTHLY_PRICE_CENTS) {
+                    output("Monthly price: {$price->id} — " . ($price->unit_amount / 100) . "€/month", 'success');
+                    $monthlyFound = true;
+                }
+                if ($price->recurring?->interval === 'year' && $price->unit_amount === YEARLY_PRICE_CENTS) {
+                    output("Yearly price: {$price->id} — " . ($price->unit_amount / 100) . "€/year", 'success');
+                    $yearlyFound = true;
+                }
+            }
+
+            if (!$monthlyFound) {
+                output("Monthly price (19.99€) not found", 'warning');
+                $allGood = false;
+            }
+            if (!$yearlyFound) {
+                output("Yearly price (149.00€) not found", 'warning');
+                $allGood = false;
+            }
+        }
+    } catch (\Exception $e) {
+        output("API error: " . $e->getMessage(), 'error');
+        return false;
+    }
+
+    // Check webhooks
+    try {
+        $endpoints = WebhookEndpoint::all(['limit' => 100]);
+        $webhookFound = false;
+        foreach ($endpoints->data as $ep) {
+            if ($ep->url === WEBHOOK_URL && $ep->status === 'enabled') {
+                output("Webhook endpoint active: {$ep->id}", 'success');
+                $webhookFound = true;
+                $missingEvents = array_diff(WEBHOOK_EVENTS, $ep->enabled_events);
+                if (!empty($missingEvents)) {
+                    output("Missing webhook events: " . implode(', ', $missingEvents), 'warning');
+                    $allGood = false;
+                }
+                break;
+            }
+        }
+        if (!$webhookFound) {
+            output("Webhook endpoint for " . WEBHOOK_URL . " not found or disabled", 'warning');
+            $allGood = false;
+        }
+    } catch (\Exception $e) {
+        output("Could not check webhooks: " . $e->getMessage(), 'warning');
+    }
+
+    echo PHP_EOL;
+    if ($allGood) {
+        output("All Stripe configuration verified!", 'success');
+    } else {
+        output("Some items need attention. Run 'php bin/stripe-setup' to fix.", 'warning');
+    }
+
+    return $allGood;
+}
+
+function createProducts(string $secretKey, bool $createWebhook): array
+{
+    Stripe::setApiKey($secretKey);
+    $mode = isLiveMode($secretKey) ? 'LIVE' : 'TEST';
+
+    output("Creating Stripe products ({$mode} mode)...", 'header');
+    echo PHP_EOL;
+
+    // 1. Check if product already exists
+    $existingProduct = null;
+    try {
+        $products = Product::search(['query' => "name:'" . PRODUCT_NAME . "' AND active:'true'"]);
+        if (count($products->data) > 0) {
+            $existingProduct = $products->data[0];
+            output("Product already exists: {$existingProduct->id}", 'info');
+        }
+    } catch (\Exception $e) {
+        // Search might not be available, continue with creation
+    }
+
+    // 2. Create product if needed
+    if (!$existingProduct) {
+        try {
+            $existingProduct = Product::create([
+                'name'        => PRODUCT_NAME,
+                'description' => PRODUCT_DESCRIPTION,
+                'metadata'    => [
+                    'app'     => 'netrevision',
+                    'created' => date('Y-m-d H:i:s'),
+                ],
+            ]);
+            output("Product created: {$existingProduct->id}", 'success');
+        } catch (\Exception $e) {
+            output("Failed to create product: " . $e->getMessage(), 'error');
+            exit(1);
+        }
+    }
+
+    $productId = $existingProduct->id;
+
+    // 3. Check existing prices
+    $monthlyPriceId = null;
+    $yearlyPriceId = null;
+
+    try {
+        $existingPrices = Price::all(['product' => $productId, 'active' => true]);
+        foreach ($existingPrices->data as $price) {
+            if ($price->recurring?->interval === 'month' && $price->unit_amount === MONTHLY_PRICE_CENTS) {
+                $monthlyPriceId = $price->id;
+                output("Monthly price already exists: {$price->id}", 'info');
+            }
+            if ($price->recurring?->interval === 'year' && $price->unit_amount === YEARLY_PRICE_CENTS) {
+                $yearlyPriceId = $price->id;
+                output("Yearly price already exists: {$price->id}", 'info');
+            }
+        }
+    } catch (\Exception $e) {
+        // Continue with creation
+    }
+
+    // 4. Create monthly price if needed
+    if (!$monthlyPriceId) {
+        try {
+            $monthlyPrice = Price::create([
+                'product'    => $productId,
+                'unit_amount' => MONTHLY_PRICE_CENTS,
+                'currency'   => CURRENCY,
+                'recurring'  => ['interval' => 'month'],
+                'metadata'   => [
+                    'plan'   => 'monthly',
+                    'app'    => 'netrevision',
+                ],
+            ]);
+            $monthlyPriceId = $monthlyPrice->id;
+            output("Monthly price created: {$monthlyPriceId} (19.99€/month)", 'success');
+        } catch (\Exception $e) {
+            output("Failed to create monthly price: " . $e->getMessage(), 'error');
+            exit(1);
+        }
+    }
+
+    // 5. Create yearly price if needed
+    if (!$yearlyPriceId) {
+        try {
+            $yearlyPrice = Price::create([
+                'product'    => $productId,
+                'unit_amount' => YEARLY_PRICE_CENTS,
+                'currency'   => CURRENCY,
+                'recurring'  => ['interval' => 'year'],
+                'metadata'   => [
+                    'plan'   => 'yearly',
+                    'app'    => 'netrevision',
+                ],
+            ]);
+            $yearlyPriceId = $yearlyPrice->id;
+            output("Yearly price created: {$yearlyPriceId} (149.00€/year)", 'success');
+        } catch (\Exception $e) {
+            output("Failed to create yearly price: " . $e->getMessage(), 'error');
+            exit(1);
+        }
+    }
+
+    // 6. Create webhook endpoint if requested
+    $webhookSecret = null;
+    if ($createWebhook) {
+        echo PHP_EOL;
+        output("Setting up webhook endpoint...", 'header');
+
+        // Check for existing webhook
+        $existingWebhook = null;
+        try {
+            $endpoints = WebhookEndpoint::all(['limit' => 100]);
+            foreach ($endpoints->data as $ep) {
+                if ($ep->url === WEBHOOK_URL) {
+                    $existingWebhook = $ep;
+                    break;
+                }
+            }
+        } catch (\Exception $e) {
+            // Continue
+        }
+
+        if ($existingWebhook) {
+            output("Webhook endpoint already exists: {$existingWebhook->id}", 'info');
+            output("Secret cannot be retrieved after creation. Check Stripe Dashboard.", 'warning');
+        } else {
+            try {
+                $webhook = WebhookEndpoint::create([
+                    'url'            => WEBHOOK_URL,
+                    'enabled_events' => WEBHOOK_EVENTS,
+                    'description'    => 'NetRevision subscription webhooks',
+                    'metadata'       => ['app' => 'netrevision'],
+                ]);
+                $webhookSecret = $webhook->secret;
+                output("Webhook created: {$webhook->id}", 'success');
+                output("Webhook secret: {$webhookSecret}", 'success');
+            } catch (\Exception $e) {
+                output("Failed to create webhook: " . $e->getMessage(), 'error');
+                output("You can create it manually in the Stripe Dashboard.", 'warning');
+            }
+        }
+    }
+
+    return [
+        'product_id'       => $productId,
+        'monthly_price_id' => $monthlyPriceId,
+        'yearly_price_id'  => $yearlyPriceId,
+        'webhook_secret'   => $webhookSecret,
+    ];
+}
+
+function outputEnvBlock(array $result, string $secretKey, string $publishableKey): void
+{
+    echo PHP_EOL;
+    output("Add these to your backend/.env file:", 'header');
+    echo PHP_EOL;
+
+    echo "###> stripe ###" . PHP_EOL;
+    echo "STRIPE_PUBLISHABLE_KEY={$publishableKey}" . PHP_EOL;
+    echo "STRIPE_SECRET_KEY={$secretKey}" . PHP_EOL;
+
+    if ($result['webhook_secret']) {
+        echo "STRIPE_WEBHOOK_SECRET={$result['webhook_secret']}" . PHP_EOL;
+    } else {
+        echo "STRIPE_WEBHOOK_SECRET=whsec_YOUR_WEBHOOK_SECRET" . PHP_EOL;
+    }
+
+    echo "STRIPE_PRICE_MONTHLY={$result['monthly_price_id']}" . PHP_EOL;
+    echo "STRIPE_PRICE_YEARLY={$result['yearly_price_id']}" . PHP_EOL;
+    echo "###< stripe ###" . PHP_EOL;
+}
+
+function updateEnvFile(array $result, string $secretKey, string $publishableKey): bool
+{
+    $envFile = dirname(__DIR__) . '/.env';
+    if (!file_exists($envFile)) {
+        output(".env file not found at {$envFile}", 'error');
+        return false;
+    }
+
+    $content = file_get_contents($envFile);
+
+    $replacements = [
+        'STRIPE_PUBLISHABLE_KEY' => $publishableKey,
+        'STRIPE_SECRET_KEY'      => $secretKey,
+        'STRIPE_PRICE_MONTHLY'   => $result['monthly_price_id'],
+        'STRIPE_PRICE_YEARLY'    => $result['yearly_price_id'],
+    ];
+
+    if ($result['webhook_secret']) {
+        $replacements['STRIPE_WEBHOOK_SECRET'] = $result['webhook_secret'];
+    }
+
+    foreach ($replacements as $key => $value) {
+        $content = preg_replace(
+            '/^' . preg_quote($key, '/') . '=.*$/m',
+            "{$key}={$value}",
+            $content
+        );
+    }
+
+    file_put_contents($envFile, $content);
+    return true;
+}
+
+// ─── Main ───────────────────────────────────────────────────────────────
+
+echo PHP_EOL;
+output("╔══════════════════════════════════════════════╗", 'header');
+output("║    NetRevision — Stripe Products Setup       ║", 'header');
+output("╚══════════════════════════════════════════════╝", 'header');
+echo PHP_EOL;
+
+$args = array_slice($argv, 1);
+$isVerify = in_array('--verify', $args);
+$isLive = in_array('--live', $args);
+$isTest = in_array('--test', $args);
+$withWebhook = in_array('--webhook', $args);
+
+$envVars = loadEnvFile();
+$envSecretKey = $envVars['STRIPE_SECRET_KEY'] ?? '';
+$envPublishableKey = $envVars['STRIPE_PUBLISHABLE_KEY'] ?? '';
+
+// Determine secret key
+$secretKey = '';
+$publishableKey = '';
+
+if ($isLive || $isTest) {
+    // Use keys from .env
+    if (isPlaceholder($envSecretKey)) {
+        output("Stripe keys in .env are placeholders. Please provide real keys.", 'error');
+        output("Run without --live/--test for interactive mode.", 'info');
+        exit(1);
+    }
+    $secretKey = $envSecretKey;
+    $publishableKey = $envPublishableKey;
+
+    if ($isLive && !isLiveMode($secretKey)) {
+        output("--live flag used but .env contains test keys.", 'error');
+        exit(1);
+    }
+    if ($isTest && isLiveMode($secretKey)) {
+        output("--test flag used but .env contains live keys.", 'error');
+        exit(1);
+    }
+} else {
+    // Interactive mode
+    if (!isPlaceholder($envSecretKey)) {
+        $mode = isLiveMode($envSecretKey) ? 'LIVE' : 'TEST';
+        $useExisting = prompt("Found {$mode} keys in .env. Use them? (y/n)", 'y');
+        if (strtolower($useExisting) === 'y') {
+            $secretKey = $envSecretKey;
+            $publishableKey = $envPublishableKey;
+        }
+    }
+
+    if (!$secretKey) {
+        output("Enter your Stripe API keys (from https://dashboard.stripe.com/apikeys)", 'info');
+        echo PHP_EOL;
+
+        $secretKey = prompt("Secret key (sk_test_... or sk_live_...)");
+        if (!validateStripeKey($secretKey, 'secret')) {
+            output("Invalid secret key format. Must start with sk_test_ or sk_live_", 'error');
+            exit(1);
+        }
+
+        $publishableKey = prompt("Publishable key (pk_test_... or pk_live_...)");
+        if (!validateStripeKey($publishableKey, 'publishable')) {
+            output("Invalid publishable key format. Must start with pk_test_ or pk_live_", 'error');
+            exit(1);
+        }
+    }
+}
+
+$mode = isLiveMode($secretKey) ? 'LIVE' : 'TEST';
+
+// Verify mode
+if ($isVerify) {
+    $ok = verifyConfiguration($secretKey);
+    exit($ok ? 0 : 1);
+}
+
+// Confirm before proceeding in live mode
+if (isLiveMode($secretKey)) {
+    echo PHP_EOL;
+    output("WARNING: You are about to create products in LIVE mode!", 'warning');
+    output("This will create real billable products on your Stripe account.", 'warning');
+    $confirm = prompt("Continue? (yes/no)", 'no');
+    if ($confirm !== 'yes') {
+        output("Aborted.", 'info');
+        exit(0);
+    }
+}
+
+echo PHP_EOL;
+
+// Create products
+$result = createProducts($secretKey, $withWebhook);
+
+// Output env variables
+outputEnvBlock($result, $secretKey, $publishableKey);
+
+// Offer to update .env
+echo PHP_EOL;
+$updateEnv = prompt("Update .env file automatically? (y/n)", 'y');
+if (strtolower($updateEnv) === 'y') {
+    if (updateEnvFile($result, $secretKey, $publishableKey)) {
+        output(".env file updated!", 'success');
+    } else {
+        output("Failed to update .env. Please update manually.", 'error');
+    }
+}
+
+echo PHP_EOL;
+output("Setup complete! Next steps:", 'header');
+echo PHP_EOL;
+output("1. Run database migration:  php bin/console doctrine:migrations:migrate", 'info');
+output("2. Clear cache:             php bin/console cache:clear --env=prod", 'info');
+if (!$withWebhook) {
+    output("3. Set up webhook in Stripe Dashboard:", 'info');
+    output("   URL: " . WEBHOOK_URL, 'info');
+    output("   Events: " . implode(', ', WEBHOOK_EVENTS), 'info');
+    output("   Then update STRIPE_WEBHOOK_SECRET in .env", 'info');
+}
+output("4. Verify setup:            php bin/stripe-setup --verify", 'info');
+echo PHP_EOL;

@@ -19,3 +19,15 @@ services:
     App\Service\EmailService:
         arguments:
             $mailerFrom: '%env(MAILER_FROM)%'
+
+    App\Service\StripeService:
+        arguments:
+            $stripeSecretKey: '%env(STRIPE_SECRET_KEY)%'
+            $stripeWebhookSecret: '%env(STRIPE_WEBHOOK_SECRET)%'
+            $stripePriceMonthly: '%env(STRIPE_PRICE_MONTHLY)%'
+            $stripePriceYearly: '%env(STRIPE_PRICE_YEARLY)%'
+
+    # JWT : injecte les rôles dans le payload du token
+    App\EventListener\JWTCreatedListener:
+        tags:
+            - { name: kernel.event_listener, event: lexik_jwt_authentication.on_jwt_created, method: onJWTCreated }

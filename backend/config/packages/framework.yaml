@@ -8,3 +8,10 @@ framework:
         enabled: true
     validation:
         enabled: true
+    # NOTE : rate_limiter désactivé pour v1 — installer via "composer require symfony/rate-limiter"
+    # puis décommenter le bloc ci-dessous :
+    # rate_limiter:
+    #     admin_api:
+    #         policy: 'sliding_window'
+    #         limit: 100
+    #         interval: '1 minute'

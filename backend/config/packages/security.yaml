@@ -8,6 +8,11 @@ security:
                 class: App\Entity\User
                 property: email
 
+    role_hierarchy:
+        ROLE_SUPER_ADMIN: [ROLE_ADMIN]
+        ROLE_ADMIN: [ROLE_TRAINER]
+        ROLE_TRAINER: [ROLE_USER]
+
     firewalls:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
@@ -18,6 +23,11 @@ security:
             stateless: true
             security: false
 
+        stripe_webhook:
+            pattern: ^/api/subscription/webhook
+            stateless: true
+            security: false
+
         api:
             pattern: ^/api
             stateless: true
@@ -25,4 +35,7 @@ security:
 
     access_control:
         - { path: ^/api/(login|register|oauth|password), roles: PUBLIC_ACCESS }
+        - { path: ^/api/subscription/webhook, roles: PUBLIC_ACCESS }
+        - { path: ^/api/admin/roles, roles: ROLE_SUPER_ADMIN }
+        - { path: ^/api/admin, roles: ROLE_ADMIN }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }

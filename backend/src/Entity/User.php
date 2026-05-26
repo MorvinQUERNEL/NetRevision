@@ -76,6 +76,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $newsletterOptIn = false;
 
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $deletedAt = null;
+
     /** @var Collection<int, Progress> */
     #[ORM\OneToMany(targetEntity: Progress::class, mappedBy: 'user', cascade: ['persist', 'remove'])]
     private Collection $progressRecords;
@@ -88,11 +91,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\OneToMany(targetEntity: Note::class, mappedBy: 'user', cascade: ['persist', 'remove'])]
     private Collection $notes;
 
+    /** @var Collection<int, Subscription> */
+    #[ORM\OneToMany(targetEntity: Subscription::class, mappedBy: 'user', cascade: ['persist', 'remove'])]
+    private Collection $subscriptions;
+
     public function __construct()
     {
         $this->progressRecords = new ArrayCollection();
         $this->userBadges = new ArrayCollection();
         $this->notes = new ArrayCollection();
+        $this->subscriptions = new ArrayCollection();
     }
 
     #[ORM\PrePersist]
@@ -332,6 +340,28 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->notes;
     }
 
+    /** @return Collection<int, Subscription> */
+    public function getSubscriptions(): Collection
+    {
+        return $this->subscriptions;
+    }
+
+    public function getActiveSubscription(): ?Subscription
+    {
+        foreach ($this->subscriptions as $subscription) {
+            if ($subscription->isActive()) {
+                return $subscription;
+            }
+        }
+        return null;
+    }
+
+    public function hasPremiumAccess(): bool
+    {
+        $activeSubscription = $this->getActiveSubscription();
+        return $activeSubscription?->isPremium() ?? false;
+    }
+
     public function toArray(): array
     {
         return [
@@ -348,5 +378,21 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
             'lastLoginAt' => $this->lastLoginAt?->format('c'),
             'newsletterOptIn' => $this->newsletterOptIn,
         ];
+    }
+
+    public function getDeletedAt(): ?\DateTimeImmutable
+    {
+        return $this->deletedAt;
+    }
+
+    public function setDeletedAt(?\DateTimeImmutable $deletedAt): static
+    {
+        $this->deletedAt = $deletedAt;
+        return $this;
+    }
+
+    public function isDeleted(): bool
+    {
+        return $this->deletedAt !== null;
     }
 }
