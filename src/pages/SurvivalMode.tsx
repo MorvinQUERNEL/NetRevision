@@ -20,6 +20,8 @@ import { useSurvivalStore } from '../stores/survivalStore'
 import { useLangStore } from '../stores/langStore'
 import { useFormationFromUrl, useQuizzesByProgram } from '../hooks/useTranslation'
 import { FORMATIONS } from '../stores/formationStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -108,6 +110,8 @@ export default function SurvivalMode() {
   const formation = useFormationFromUrl()
   const quizPools = useQuizzesByProgram()
   const programs = FORMATIONS[formation].programs
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
 
   const PROGRAMME_COLORS: Record<string, string> = useMemo(() => {
     const colors: Record<string, string> = {}
@@ -209,6 +213,13 @@ export default function SurvivalMode() {
       if (currentLives <= 0) return
 
       const nextNum = currentQuestionNumber + 1
+
+      // Paywall: 5 free questions, question 6+ requires premium
+      if (nextNum > 5 && !hasPremiumAccess) {
+        setShowPaywall(true)
+        return
+      }
+
       const nextQ = pickQuestion(nextNum, usedIdsRef.current)
 
       if (!nextQ) {
@@ -231,7 +242,7 @@ export default function SurvivalMode() {
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [hasPremiumAccess]
   )
 
   /* ---------------------------------------------------------------- */
@@ -1187,6 +1198,7 @@ export default function SurvivalMode() {
             </motion.div>
           </AnimatePresence>
         </motion.div>
+        <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="survival_mode" title={t('Mode Survie illimite', 'Unlimited Survival Mode')} description={t('Les 5 premieres questions sont gratuites. Passez a Premium pour continuer sans limite !', 'The first 5 questions are free. Upgrade to Premium to continue without limits!')} />
       </div>
     )
   }

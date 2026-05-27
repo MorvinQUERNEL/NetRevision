@@ -4,6 +4,8 @@ import { ArrowLeft, Shield, Unlink, RefreshCw, Monitor, Server, PackageOpen, Sta
 import { Link } from 'react-router-dom'
 import { useLangStore } from '../stores/langStore'
 import { useMiniGamesData } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 interface SaveData {
   completed: Record<number, number> // levelId -> stars
@@ -32,6 +34,8 @@ export default function RouteThePacket() {
   const lang = useLangStore((s) => s.lang)
   const t = (fr: string, en: string) => lang === 'en' ? en : fr
   const { gridLevels } = useMiniGamesData()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
   const [save, setSave] = useState<SaveData>(loadSave)
   const [currentLevelId, setCurrentLevelId] = useState<number | null>(null)
   const [playerPos, setPlayerPos] = useState({ x: 0, y: 0 })
@@ -52,6 +56,11 @@ export default function RouteThePacket() {
   const startLevel = (id: number) => {
     const lvl = gridLevels.find(l => l.id === id)
     if (!lvl) return
+    // Paywall: 3 first levels free, level 4+ requires premium
+    if (id > 3 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
     setCurrentLevelId(id)
     setPlayerPos({ ...lvl.start })
     setMoves(0)
@@ -229,6 +238,7 @@ export default function RouteThePacket() {
               </div>
             </div>
           </motion.div>
+          <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="route_the_packet" title={t('Route the Packet Premium', 'Premium Route the Packet')} description={t('Les 3 premiers niveaux sont gratuits. Passez a Premium pour acceder a tous les niveaux !', 'The first 3 levels are free. Upgrade to Premium to access all levels!')} />
         </div>
       </div>
     )
@@ -473,6 +483,7 @@ export default function RouteThePacket() {
             </motion.div>
           )}
         </AnimatePresence>
+        <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="route_the_packet" title={t('Route the Packet Premium', 'Premium Route the Packet')} description={t('Les 3 premiers niveaux sont gratuits. Passez a Premium pour acceder a tous les niveaux !', 'The first 3 levels are free. Upgrade to Premium to access all levels!')} />
       </div>
     </div>
   )

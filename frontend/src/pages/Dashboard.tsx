@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { BookOpen, Trophy, Award, Star, ArrowRight, Flame, Target, Terminal, Brain } from 'lucide-react'
+import { BookOpen, Trophy, Award, Star, ArrowRight, Flame, Target, Terminal, Brain, Crown, Zap, CheckCircle } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
 import { getUserLevel } from '../utils/levelCalculator'
 import { useProgressStore } from '../stores/progressStore'
 import { api } from '../services/api'
@@ -30,6 +31,8 @@ export default function Dashboard() {
     ? Math.round(records.filter((r) => r.quizScore !== null).reduce((s, r) => s + (r.quizScore || 0), 0) / completedQuizzes)
     : 0
   const progressPercent = Math.round((completedCourses / allChapters.length) * 100)
+
+  const { hasPremiumAccess } = useSubscriptionStore()
 
   const stats = [
     { icon: <Star size={18} />, value: `${user?.totalPoints || 0}`, label: `points — ${t('Niv.', 'Lv.')}${getUserLevel(user?.totalPoints || 0).currentLevel.level}`, color: 'var(--accent-warm)' },
@@ -83,6 +86,88 @@ export default function Dashboard() {
             </motion.div>
           ))}
         </div>
+
+        {/* Premium Upgrade Banner */}
+        {!hasPremiumAccess && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            style={{
+              position: 'relative',
+              marginBottom: 40,
+              padding: '28px 32px',
+              background: 'linear-gradient(135deg, var(--bg-secondary) 0%, rgba(0,229,160,0.06) 100%)',
+              border: '1px solid rgba(0,229,160,0.25)',
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 24,
+              flexWrap: 'wrap',
+            }}
+          >
+            {/* Glow BG */}
+            <div style={{ position: 'absolute', top: -60, right: -60, width: 200, height: 200, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,229,160,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
+
+            {/* Left: icon + text */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 20, position: 'relative' }}>
+              <div style={{ width: 52, height: 52, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Crown size={26} color="var(--bg-primary)" />
+              </div>
+              <div>
+                <div style={{ fontFamily: 'var(--font-heading)', fontSize: 18, fontWeight: 700, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {t('Passez à Premium', 'Go Premium')}
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--accent)', border: '1px solid var(--accent)', padding: '2px 8px', letterSpacing: '1px' }}>
+                    19.99€/mois
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                  {[
+                    t('87 chapitres illimités', '87 unlimited chapters'),
+                    t('Simulateur CLI illimité', 'Unlimited CLI simulator'),
+                    t('Examens + Certificats', 'Exams + Certificates'),
+                  ].map((f) => (
+                    <span key={f} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: 'var(--text-secondary)' }}>
+                      <CheckCircle size={13} color="var(--accent)" />
+                      {f}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: CTA */}
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexShrink: 0, position: 'relative' }}>
+              <span style={{ fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                {t('ou 149€/an', 'or €149/year')} <span style={{ color: 'var(--accent)' }}>(-37%)</span>
+              </span>
+              <Link
+                to="/checkout"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '12px 24px',
+                  background: 'var(--accent)',
+                  color: 'var(--bg-primary)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  boxShadow: '0 0 20px rgba(0,229,160,0.3)',
+                  transition: 'all 0.2s',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Zap size={15} />
+                {t('Passer à Premium', 'Upgrade to Premium')}
+              </Link>
+            </div>
+          </motion.div>
+        )}
 
         {/* Progress bar with animated fill */}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}

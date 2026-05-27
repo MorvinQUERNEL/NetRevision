@@ -1,0 +1,1 @@
+export { flashcardData } from './flashcardsData'

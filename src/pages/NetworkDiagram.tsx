@@ -16,6 +16,8 @@ import {
   Info,
 } from 'lucide-react'
 import { useTranslation } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -322,6 +324,9 @@ function validateTopology(
 
 export default function NetworkDiagram() {
   const { t, lang } = useTranslation()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [exerciseSwitchCount, setExerciseSwitchCount] = useState(0)
 
   /* State ------------------------------------------------------------- */
   const [selectedExercise, setSelectedExercise] = useState<string>(
@@ -359,6 +364,11 @@ export default function NetworkDiagram() {
   /* Exercise switch --------------------------------------------------- */
   const switchExercise = useCallback(
     (id: string) => {
+      // Paywall: 2 schemas free, after → paywall
+      if (exerciseSwitchCount >= 2 && !hasPremiumAccess) {
+        setShowPaywall(true)
+        return
+      }
       setSelectedExercise(id)
       setDevices([])
       setConnections([])
@@ -367,8 +377,9 @@ export default function NetworkDiagram() {
       setValidationResult(null)
       setEditingDeviceId(null)
       setShowHint(false)
+      setExerciseSwitchCount(c => c + 1)
     },
-    []
+    [exerciseSwitchCount, hasPremiumAccess]
   )
 
   /* Reset ------------------------------------------------------------- */
@@ -1750,6 +1761,7 @@ export default function NetworkDiagram() {
           }
         }
       `}</style>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="network-diagram" />}
     </div>
   )
 }

@@ -20,6 +20,8 @@ import {
 } from '../data/packetScenarios'
 import { useLangStore } from '../stores/langStore'
 import { usePacketScenarios } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -810,6 +812,9 @@ export default function PacketVisualizer() {
   const t = (fr: string, en: string) => lang === 'en' ? en : fr
   const packetScenarios = usePacketScenarios()
   const OSI_LAYERS_CURRENT = lang === 'en' ? OSI_LAYERS_EN : OSI_LAYERS_FR
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [scenarioCount, setScenarioCount] = useState(0)
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>('encapsulation')
   const [stepIndex, setStepIndex] = useState(0)
@@ -961,11 +966,17 @@ export default function PacketVisualizer() {
 
   const selectScenario = useCallback(
     (id: string) => {
+      // Paywall: 2 visualizations free, after → paywall
+      if (scenarioCount >= 2 && !hasPremiumAccess) {
+        setShowPaywall(true)
+        return
+      }
       setSelectedScenarioId(id)
       setSelectorOpen(false)
+      setScenarioCount(c => c + 1)
       reset()
     },
-    [reset]
+    [reset, scenarioCount, hasPremiumAccess]
   )
 
   /* Is at the end? */
@@ -1763,6 +1774,7 @@ export default function PacketVisualizer() {
         isAtEnd={isAtEnd}
         isAtStart={isAtStart}
       />
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="packet-visualizer" />}
     </div>
   )
 }

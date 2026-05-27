@@ -8,6 +8,8 @@ import {
 } from 'lucide-react'
 import { type CTFChallenge } from '../data/ctfChallenges'
 import { useCtfChallenges, useTranslation } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -64,6 +66,8 @@ export default function CTFChallengePage() {
   const { t } = useTranslation()
   const ctfChallenges = useCtfChallenges()
   const navigate = useNavigate()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
 
   const categoryMeta: Record<CTFChallenge['category'], { label: string; icon: React.ReactNode; color: string }> = {
     'network-config':    { label: 'Configuration', icon: <Network size={16} />,  color: 'var(--accent)' },
@@ -338,6 +342,7 @@ export default function CTFChallengePage() {
               const solved = cp?.solved ?? false
               const catMeta = categoryMeta[challenge.category]
               const diffMeta = difficultyMeta[challenge.difficulty]
+              const isFirstChallenge = idx === 0
 
               return (
                 <motion.div
@@ -347,7 +352,13 @@ export default function CTFChallengePage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ delay: idx * 0.03 }}
-                  onClick={() => navigate(`/ctf/${challenge.id}`)}
+                  onClick={() => {
+                    if (!isFirstChallenge && !hasPremiumAccess) {
+                      setShowPaywall(true)
+                      return
+                    }
+                    navigate(`/ctf/${challenge.id}`)
+                  }}
                   style={{
                     background: 'var(--bg-secondary)',
                     border: '1px solid var(--border)',
@@ -461,6 +472,7 @@ export default function CTFChallengePage() {
           </motion.div>
         )}
 
+        <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="ctf_challenges" title={t('CTF Challenges Premium', 'Premium CTF Challenges')} description={t('Le premier challenge est gratuit. Passez a Premium pour acceder a tous les challenges !', 'The first challenge is free. Upgrade to Premium to access all challenges!')} />
       </div>
     </div>
   )

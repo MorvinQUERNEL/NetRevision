@@ -1,23 +1,25 @@
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { Network, Container, BookOpen, ArrowRight } from 'lucide-react'
+import { Network, Container, Code2, BookOpen, ArrowRight, icons } from 'lucide-react'
 import { useTranslation } from '../hooks/useTranslation'
-import { FORMATIONS, useFormationStore, type FormationType } from '../stores/formationStore'
+import { getAllFormations, useFormationStore, type FormationType } from '../stores/formationStore'
+
+const iconMap: Record<string, React.ComponentType<{ size?: number }>> = { Network, Container, Code2 }
+
+function getIcon(name: string): React.ComponentType<{ size?: number }> {
+  return iconMap[name] || (icons as any)[name] || Code2
+}
 
 export default function FormationSelector() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const setFormation = useFormationStore((s) => s.setFormation)
+  const allFormations = getAllFormations()
 
   const handleSelect = (formation: FormationType) => {
     setFormation(formation)
     navigate(`/${formation}`)
   }
-
-  const cards: { formation: FormationType; icon: React.ReactNode }[] = [
-    { formation: 'reseaux', icon: <Network size={40} /> },
-    { formation: 'devops', icon: <Container size={40} /> },
-  ]
 
   return (
     <div style={{ paddingTop: 56 }}>
@@ -50,9 +52,11 @@ export default function FormationSelector() {
           </p>
         </motion.div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }} className="formation-grid">
-          {cards.map(({ formation, icon }, i) => {
-            const meta = FORMATIONS[formation]
+        <div style={{ display: 'grid', gridTemplateColumns: allFormations.length > 2 ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: 2 }} className="formation-grid">
+          {allFormations.map((meta, i) => {
+            const formation = meta.id as FormationType
+            const Icon = getIcon(meta.icon)
+            const icon = <Icon size={40} />
             const totalChapters = meta.programs.reduce((s, p) => s + p.chapterCount, 0)
             return (
               <motion.div
@@ -145,6 +149,9 @@ export default function FormationSelector() {
       </div>
 
       <style>{`
+        @media (max-width: 1024px) {
+          .formation-grid { grid-template-columns: repeat(2, 1fr) !important; }
+        }
         @media (max-width: 768px) {
           .formation-grid { grid-template-columns: 1fr !important; }
         }

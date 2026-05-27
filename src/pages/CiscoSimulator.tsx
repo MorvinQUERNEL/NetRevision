@@ -10,6 +10,8 @@ import { useAuthStore } from '../stores/authStore'
 import { useLangStore } from '../stores/langStore'
 import { useCliLabs, useChapters, useFormationFromUrl } from '../hooks/useTranslation'
 import { getFormation as getFormationConfig, isValidFormation } from '../stores/formationStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 const diffColors: Record<string, string> = {
   debutant: '#00e5a0',
@@ -33,6 +35,9 @@ export default function CiscoSimulator() {
     avance: t('Avance', 'Advanced'),
     expert: t('Expert', 'Expert'),
   }
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const commandCountRef = useRef(0)
   const [activeLab, setActiveLab] = useState<LabScenario | null>(null)
   const [deviceState, setDeviceState] = useState<DeviceState>(createDefaultState())
   const [completedObjectives, setCompletedObjectives] = useState<Set<string>>(new Set())
@@ -46,6 +51,12 @@ export default function CiscoSimulator() {
 
   // DevOps: handle command typed in terminal
   const handleDevOpsCommand = useCallback((command: string) => {
+    commandCountRef.current += 1
+    // Paywall: 5 commands free, after → paywall
+    if (commandCountRef.current > 5 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
     typedCommandsRef.current.add(command)
     if (!activeLab || labCompleted) return
     const newCompleted = new Set<string>()
@@ -64,7 +75,17 @@ export default function CiscoSimulator() {
           .catch(() => {})
       }
     }
-  }, [activeLab, labCompleted, pointsAwarded, submitQuizScore, updatePoints])
+  }, [activeLab, labCompleted, pointsAwarded, submitQuizScore, updatePoints, hasPremiumAccess])
+
+  // Cisco: wrapped state change handler with command counting
+  const handleCiscoStateChange = useCallback((newState: DeviceState) => {
+    commandCountRef.current += 1
+    if (commandCountRef.current > 5 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
+    setDeviceState(newState)
+  }, [hasPremiumAccess])
 
   // Cisco: check objectives when device state changes
   useEffect(() => {
@@ -100,6 +121,7 @@ export default function CiscoSimulator() {
     setLabCompleted(false)
     setPointsAwarded(false)
     typedCommandsRef.current = new Set()
+    commandCountRef.current = 0
   }, [isDevOps])
 
   const handleResetLab = useCallback(() => {
@@ -110,6 +132,7 @@ export default function CiscoSimulator() {
     setLabCompleted(false)
     setPointsAwarded(false)
     typedCommandsRef.current = new Set()
+    commandCountRef.current = 0
   }, [activeLab, isDevOps])
 
   const handleBackToList = useCallback(() => {
@@ -311,7 +334,7 @@ export default function CiscoSimulator() {
         <div style={{ overflow: 'hidden' }}>
           <TerminalEmulator
             deviceState={deviceState}
-            onStateChange={setDeviceState}
+            onStateChange={isDevOps ? setDeviceState : handleCiscoStateChange}
             mode={isDevOps ? 'devops' : 'cisco'}
             onCommand={isDevOps ? handleDevOpsCommand : undefined}
             welcomeMessage={isDevOps
@@ -329,6 +352,7 @@ export default function CiscoSimulator() {
           }
         }
       `}</style>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="cli-simulator" />}
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Clock, Signal, CheckCircle2 } from 'lucide-react'
+import { Clock, Signal, CheckCircle2, Lock, Crown } from 'lucide-react'
 import * as Icons from 'lucide-react'
 import type { Chapter } from '../data/chapters'
-import { useFormationFromUrl } from '../hooks/useTranslation'
+import { useFormationFromUrl, useChapters } from '../hooks/useTranslation'
+import { useAuthStore } from '../stores/authStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
 
 interface Props {
   chapter: Chapter
@@ -14,6 +16,13 @@ interface Props {
 export default function ChapterCard({ chapter, index, completed }: Props) {
   const IconComponent = (Icons as any)[chapter.icon] || Icons.BookOpen
   const formation = useFormationFromUrl()
+  const allChapters = useChapters()
+  const { isAuthenticated } = useAuthStore()
+  const { hasPremiumAccess } = useSubscriptionStore()
+
+  const globalIndex = allChapters.findIndex(c => c.id === chapter.id)
+  const isPremium = globalIndex >= 3
+  const isLocked = isAuthenticated && isPremium && !hasPremiumAccess
 
   return (
     <motion.div
@@ -78,7 +87,30 @@ export default function ChapterCard({ chapter, index, completed }: Props) {
                 }} />
                 <IconComponent size={18} color={chapter.color} strokeWidth={1.5} />
               </div>
-              {completed && (
+              {isLocked ? (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}>
+                  <div style={{
+                    padding: '2px 8px',
+                    background: 'var(--accent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}>
+                    <Crown size={10} color="var(--bg-primary)" />
+                    <span style={{
+                      fontSize: 9,
+                      fontFamily: 'var(--font-mono)',
+                      fontWeight: 700,
+                      color: 'var(--bg-primary)',
+                      letterSpacing: '0.5px',
+                    }}>PRO</span>
+                  </div>
+                </div>
+              ) : completed ? (
                 <motion.div
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
@@ -86,7 +118,7 @@ export default function ChapterCard({ chapter, index, completed }: Props) {
                 >
                   <CheckCircle2 size={16} color="var(--success)" strokeWidth={2} />
                 </motion.div>
-              )}
+              ) : null}
             </div>
 
             {/* Title */}
@@ -140,6 +172,19 @@ export default function ChapterCard({ chapter, index, completed }: Props) {
               }}>
                 <Signal size={12} /> {chapter.level}
               </div>
+              {isLocked && (
+                <div style={{
+                  marginLeft: 'auto',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 10,
+                  fontFamily: 'var(--font-mono)',
+                  color: 'var(--text-muted)',
+                }}>
+                  <Lock size={10} />
+                </div>
+              )}
             </div>
           </div>
         </div>

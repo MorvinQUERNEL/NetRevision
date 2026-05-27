@@ -77,6 +77,6 @@ registerFormation({
     { value: '49', labelFr: 'chapitres', labelEn: 'chapters' },
     { value: '690+', labelFr: 'questions', labelEn: 'questions' },
     { value: '25h+', labelFr: 'de contenu', labelEn: 'of content' },
-    { value: '100%', labelFr: 'gratuit', labelEn: 'free' },
+    { value: 'Freemium', labelFr: 'avec essai gratuit', labelEn: 'with free trial' },
   ],
 })

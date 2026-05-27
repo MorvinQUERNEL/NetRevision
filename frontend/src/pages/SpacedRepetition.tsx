@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Brain, Clock, CheckCircle, RotateCcw, ArrowRight, Layers, AlertCircle } from 'lucide-react'
 import { useFlashcards, useTranslation } from '../hooks/useTranslation'
 import { useSpacedRepStore } from '../stores/spacedRepetitionStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 function calcNextInterval(
   interval: number,
@@ -31,6 +33,8 @@ export default function SpacedRepetition() {
   const { t, lang } = useTranslation()
   const flashcardData = useFlashcards()
   const { loadReviews, getDueCards, getCardReview, submitReview, getStats } = useSpacedRepStore()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
 
   const [dueCardIds, setDueCardIds] = useState<string[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -67,6 +71,12 @@ export default function SpacedRepetition() {
     if (!currentCardId) return
     submitReview(currentCardId, quality)
     setFlipped(false)
+
+    // Paywall: 10 cards free per session, after → paywall
+    if (currentIndex >= 9 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
 
     if (currentIndex + 1 >= dueCardIds.length) {
       setSessionComplete(true)
@@ -673,6 +683,7 @@ export default function SpacedRepetition() {
           ) : null}
         </motion.div>
       </div>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="spaced-repetition" />}
     </div>
   )
 }

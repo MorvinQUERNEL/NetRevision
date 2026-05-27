@@ -6,6 +6,8 @@ import { useLangStore } from '../stores/langStore'
 import { useFormationFromUrl, useQuizzesByProgram } from '../hooks/useTranslation'
 import { FORMATIONS } from '../stores/formationStore'
 import type { QuizQuestion } from '../data/quizzes'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -139,6 +141,9 @@ export default function DuelMode() {
   const formation = useFormationFromUrl()
   const quizPools = useQuizzesByProgram()
   const programs = FORMATIONS[formation].programs
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [duelCount, setDuelCount] = useState(0)
 
   function getQuestionsForProgramme(programme: Programme): QuizQuestion[] {
     const pool: QuizQuestion[] = []
@@ -204,6 +209,12 @@ export default function DuelMode() {
   /* ---------------------------------------------------------------- */
 
   const startDuel = useCallback(() => {
+    // Paywall: 1st game free, 2nd+ requires premium
+    if (duelCount >= 1 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
+    setDuelCount(prev => prev + 1)
     const pool = getQuestionsForProgramme(programme)
     const selected = shuffleArray(pool).slice(0, questionCount)
     const duelQs: DuelQuestion[] = selected.map((q) => ({
@@ -225,7 +236,7 @@ export default function DuelMode() {
     setAdvancing(false)
     setShowConfetti(false)
     setScreen('duel')
-  }, [programme, questionCount])
+  }, [programme, questionCount, duelCount, hasPremiumAccess])
 
   /* ---------------------------------------------------------------- */
   /*  Bot answer logic                                                 */
@@ -770,6 +781,7 @@ export default function DuelMode() {
             .duel-lobby-grid { grid-template-columns: 1fr !important; }
           }
         `}</style>
+        <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="duel_mode" title={t('Mode Duel illimite', 'Unlimited Duel Mode')} description={t('La premiere partie est gratuite. Passez a Premium pour des duels illimites !', 'The first game is free. Upgrade to Premium for unlimited duels!')} />
       </div>
     )
   }
@@ -1389,6 +1401,7 @@ export default function DuelMode() {
             </motion.button>
           </motion.div>
         </div>
+        <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="duel_mode" title={t('Mode Duel illimite', 'Unlimited Duel Mode')} description={t('La premiere partie est gratuite. Passez a Premium pour des duels illimites !', 'The first game is free. Upgrade to Premium for unlimited duels!')} />
       </div>
     )
   }

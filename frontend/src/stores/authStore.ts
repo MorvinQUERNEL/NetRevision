@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { api } from '../services/api'
+import { useSubscriptionStore } from './subscriptionStore'
 
 export interface UserData {
   id: string
@@ -38,23 +39,47 @@ export const useAuthStore = create<AuthState>((set) => ({
     const { token, user } = await api.login({ email, password })
     localStorage.setItem('jwt_token', token)
     set({ user, isAuthenticated: true })
+    
+    // Fetch subscription status after login
+    try {
+      await useSubscriptionStore.getState().fetchSubscriptionStatus()
+    } catch (error) {
+      console.error('Erreur lors de la récupération du statut d\'abonnement:', error)
+    }
   },
 
   register: async (email, password, firstName, lastName, pseudo?, newsletterOptIn?) => {
     const { token, user } = await api.register({ email, password, firstName, lastName, pseudo, newsletterOptIn })
     localStorage.setItem('jwt_token', token)
     set({ user, isAuthenticated: true })
+    
+    // Fetch subscription status after registration
+    try {
+      await useSubscriptionStore.getState().fetchSubscriptionStatus()
+    } catch (error) {
+      console.error('Erreur lors de la récupération du statut d\'abonnement:', error)
+    }
   },
 
   googleAuth: async (credential) => {
     const { token, user } = await api.googleAuth(credential)
     localStorage.setItem('jwt_token', token)
     set({ user, isAuthenticated: true })
+    
+    // Fetch subscription status after Google auth
+    try {
+      await useSubscriptionStore.getState().fetchSubscriptionStatus()
+    } catch (error) {
+      console.error('Erreur lors de la récupération du statut d\'abonnement:', error)
+    }
   },
 
   logout: () => {
     localStorage.removeItem('jwt_token')
     set({ user: null, isAuthenticated: false })
+    
+    // Clear subscription data on logout
+    useSubscriptionStore.setState({ subscription: null, hasPremiumAccess: false })
   },
 
   loadUser: async () => {
@@ -66,6 +91,13 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const { user } = await api.getMe()
       set({ user, isAuthenticated: true, isLoading: false })
+      
+      // Fetch subscription status after loading user
+      try {
+        await useSubscriptionStore.getState().fetchSubscriptionStatus()
+      } catch (error) {
+        console.error('Erreur lors de la récupération du statut d\'abonnement:', error)
+      }
     } catch {
       localStorage.removeItem('jwt_token')
       set({ isLoading: false })

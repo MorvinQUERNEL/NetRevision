@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Play, ChevronRight, Volume2, LogIn } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Play, ChevronRight, Volume2, LogIn, Crown, Lock } from 'lucide-react'
 import { useTranslation, useChapters, useFormationFromUrl } from '../hooks/useTranslation'
 import { useProgressStore } from '../stores/progressStore'
 import { useAuthStore } from '../stores/authStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import { usePremiumAccess } from '../hooks/usePremiumAccess'
 import AudioPlayer from '../components/AudioPlayer'
+import Paywall from '../components/Paywall'
 import SEO from '../components/SEO'
 
 export default function Course() {
@@ -20,6 +23,8 @@ export default function Course() {
   const [showAuthBanner, setShowAuthBanner] = useState(false)
   const { markCourseComplete: markComplete, records } = useProgressStore()
   const { updatePoints, isAuthenticated } = useAuthStore()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const { showPaywall, closePaywall, isPaywallOpen, paywallFeature, paywallTitle, paywallDescription } = usePremiumAccess()
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -36,9 +41,22 @@ export default function Course() {
   const chapterIndex = allChapters.findIndex(c => c.id === chapter.id)
   const nextChapter = allChapters[chapterIndex + 1]
   const prevChapter = allChapters[chapterIndex - 1]
+
+  // Premium gating: chapters 4+ (index >= 3) require premium for authenticated users
+  const isPremiumChapter = chapterIndex >= 3
+  const isLocked = isAuthenticated && isPremiumChapter && !hasPremiumAccess
+  // Allow first section as preview for locked chapters
+  const isSectionLocked = isLocked && activeSection > 0
+  const nextChapterIndex = nextChapter ? allChapters.findIndex(c => c.id === nextChapter.id) : -1
+  const isNextChapterLocked = isAuthenticated && nextChapterIndex >= 3 && !hasPremiumAccess
+
   const handleFinishChapter = async () => {
     if (!isAuthenticated) {
       setShowAuthBanner(true)
+      return
+    }
+    if (isLocked) {
+      showPaywall('chapter-access', t('Chapitre Premium', 'Premium Chapter'), t('Passez à Premium pour accéder à ce chapitre', 'Upgrade to Premium to access this chapter'))
       return
     }
     try {
@@ -329,10 +347,21 @@ export default function Course() {
 
           {chapter.sections.map((s, idx) => {
             const isRead = idx <= activeSection
+            const sectionLocked = isLocked && idx > 0
             return (
               <button
                 key={idx}
-                onClick={() => setActiveSection(idx)}
+                onClick={() => {
+                  if (sectionLocked) {
+                    showPaywall(
+                      'chapter-access',
+                      t('Débloquez ce chapitre', 'Unlock this chapter'),
+                      t(`Accédez à "${chapter.title}" avec Premium`, `Access "${chapter.title}" with Premium`)
+                    )
+                  } else {
+                    setActiveSection(idx)
+                  }
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -345,16 +374,20 @@ export default function Course() {
                   borderLeftWidth: 2,
                   borderLeftStyle: 'solid',
                   borderLeftColor: idx === activeSection ? chapter.color : 'transparent',
-                  color: idx === activeSection ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  color: sectionLocked ? 'var(--text-muted)' : idx === activeSection ? 'var(--text-primary)' : 'var(--text-secondary)',
                   fontSize: 13,
                   fontWeight: idx === activeSection ? 500 : 400,
                   fontFamily: 'var(--font-body)',
                   textAlign: 'left',
                   marginBottom: 1,
                   transition: 'all 0.12s',
+                  opacity: sectionLocked ? 0.6 : 1,
+                  cursor: sectionLocked ? 'pointer' : 'pointer',
                 }}
               >
-                {isRead ? (
+                {sectionLocked ? (
+                  <Lock size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                ) : isRead ? (
                   <CheckCircle2 size={13} color={chapter.color} style={{ flexShrink: 0 }} />
                 ) : (
                   <div style={{
@@ -369,6 +402,9 @@ export default function Course() {
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
                 }}>{s.title}</span>
+                {sectionLocked && (
+                  <Crown size={10} color="var(--accent)" style={{ flexShrink: 0, marginLeft: 'auto' }} />
+                )}
               </button>
             )
           })}
@@ -465,6 +501,53 @@ export default function Course() {
             </div>
           )}
 
+          {isLocked && activeSection === 0 && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '12px 16px',
+              marginBottom: 24,
+              background: `${chapter.color}08`,
+              border: `1px solid ${chapter.color}`,
+              borderLeftWidth: 3,
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--text-primary)' }}>
+                <Crown size={16} style={{ color: chapter.color, flexShrink: 0 }} />
+                <div>
+                  <span style={{ fontWeight: 600 }}>{t('Aperçu gratuit', 'Free preview')}</span>
+                  <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>
+                    — {t('Les sections suivantes nécessitent Premium', 'Following sections require Premium')}
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => showPaywall(
+                  'chapter-access',
+                  t('Débloquez ce chapitre', 'Unlock this chapter'),
+                  t(`Accédez à "${chapter.title}" et aux 87 chapitres complets`, `Access "${chapter.title}" and all 87 chapters`)
+                )}
+                style={{
+                  padding: '6px 14px',
+                  background: 'var(--accent)',
+                  color: 'var(--bg-primary)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  fontFamily: 'var(--font-mono)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Crown size={12} /> {t('Premium', 'Premium')}
+              </button>
+            </div>
+          )}
+
           {activeSection === 0 && chapter.videoId && (
             <div style={{
               position: 'relative',
@@ -491,7 +574,99 @@ export default function Course() {
             </div>
           )}
 
-          <div>{renderFullContent(section.content)}</div>
+          {isSectionLocked ? (
+            <div style={{ position: 'relative', minHeight: 400 }}>
+              {/* Blurred preview */}
+              <div style={{
+                filter: 'blur(5px)',
+                pointerEvents: 'none',
+                userSelect: 'none',
+                opacity: 0.3,
+                maxHeight: 300,
+                overflow: 'hidden',
+              }}>
+                {renderFullContent(section.content)}
+              </div>
+              {/* Lock overlay */}
+              <div style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(to bottom, transparent 0%, var(--bg-primary) 60%)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 32,
+              }}>
+                <div style={{
+                  width: 64,
+                  height: 64,
+                  background: 'var(--accent)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 20,
+                }}>
+                  <Lock size={28} color="var(--bg-primary)" />
+                </div>
+                <h3 style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: 22,
+                  fontWeight: 700,
+                  marginBottom: 8,
+                  textAlign: 'center',
+                }}>
+                  {t('Contenu Premium', 'Premium Content')}
+                </h3>
+                <p style={{
+                  fontSize: 14,
+                  color: 'var(--text-secondary)',
+                  textAlign: 'center',
+                  marginBottom: 24,
+                  maxWidth: 380,
+                  lineHeight: 1.6,
+                }}>
+                  {t(
+                    `Débloquez ce chapitre et accédez à l'intégralité des 87 chapitres avec Premium`,
+                    `Unlock this chapter and access all 87 chapters with Premium`
+                  )}
+                </p>
+                <button
+                  onClick={() => showPaywall(
+                    'chapter-access',
+                    t('Débloquez tous les chapitres', 'Unlock all chapters'),
+                    t(`Accédez à "${chapter.title}" et au contenu complet`, `Access "${chapter.title}" and all content`)
+                  )}
+                  style={{
+                    padding: '12px 28px',
+                    background: 'var(--accent)',
+                    color: 'var(--bg-primary)',
+                    fontSize: 14,
+                    fontWeight: 700,
+                    fontFamily: 'var(--font-heading)',
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    boxShadow: '0 0 25px var(--accent-glow)',
+                  }}
+                >
+                  <Crown size={16} /> {t('Passer à Premium', 'Upgrade to Premium')}
+                </button>
+                <p style={{
+                  fontSize: 11,
+                  fontFamily: 'var(--font-mono)',
+                  color: 'var(--text-muted)',
+                  marginTop: 12,
+                }}>
+                  {t('À partir de 12.42€/mois', 'Starting at €12.42/mo')}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div>{renderFullContent(section.content)}</div>
+          )}
 
           {/* Navigation */}
           <div style={{
@@ -634,7 +809,7 @@ export default function Course() {
                 <div style={{ fontSize: 14, fontFamily: 'var(--font-heading)', fontWeight: 600 }}>{prevChapter.title}</div>
               </Link>
             )}
-            {nextChapter && (
+            {nextChapter && !isNextChapterLocked && (
               <Link to={`/${formation}/cours/${nextChapter.slug}`} style={{
                 flex: 1,
                 padding: 16,
@@ -654,6 +829,32 @@ export default function Course() {
                 <div style={{ fontSize: 14, fontFamily: 'var(--font-heading)', fontWeight: 600 }}>{nextChapter.title}</div>
               </Link>
             )}
+            {nextChapter && isNextChapterLocked && (
+              <button onClick={() => showPaywall('chapter-access', t('Chapitre Premium', 'Premium Chapter'))} style={{
+                flex: 1,
+                padding: 16,
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--border)',
+                textAlign: 'right',
+                minWidth: 200,
+                cursor: 'pointer',
+                opacity: 0.7,
+              }}>
+                <div style={{
+                  fontSize: 10,
+                  fontFamily: 'var(--font-mono)',
+                  color: 'var(--text-muted)',
+                  marginBottom: 4,
+                  textTransform: 'uppercase',
+                  letterSpacing: '1px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: 4,
+                }}><Lock size={10} /> {t('suivant', 'next')}</div>
+                <div style={{ fontSize: 14, fontFamily: 'var(--font-heading)', fontWeight: 600 }}>{nextChapter.title}</div>
+              </button>
+            )}
           </div>
         </motion.div>
       </div>
@@ -664,6 +865,14 @@ export default function Course() {
           chapterTitle={chapter.title}
         />
       )}
+
+      <Paywall
+        isOpen={isPaywallOpen}
+        onClose={closePaywall}
+        feature={paywallFeature}
+        title={paywallTitle}
+        description={paywallDescription}
+      />
 
       <style>{`
         @media (max-width: 768px) {

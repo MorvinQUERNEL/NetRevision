@@ -141,6 +141,7 @@ export default function Login() {
                 style={getInputStyle('password')}
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField(null)}
+                autoComplete="current-password"
               />
             </div>
           </div>
@@ -179,7 +180,7 @@ export default function Login() {
         </Link>
 
         <p style={{ textAlign: 'center', marginTop: 24, fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-          {t('100% gratuit — aucune carte bancaire', '100% free — no credit card')}
+          {t('Essai gratuit — premium à 19.99€/mois', 'Free trial — premium at €19.99/month')}
         </p>
       </motion.div>
     </div>

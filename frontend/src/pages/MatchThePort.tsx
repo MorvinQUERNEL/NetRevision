@@ -4,6 +4,8 @@ import { ArrowLeft, Network, Star, Timer, Footprints, RotateCcw, Trophy, CheckCi
 import { Link } from 'react-router-dom'
 import { useLangStore } from '../stores/langStore'
 import { useMiniGamesData } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 type Difficulty = 'facile' | 'moyen' | 'difficile'
 
@@ -52,6 +54,9 @@ export default function MatchThePort() {
   const lang = useLangStore((s) => s.lang)
   const t = (fr: string, en: string) => lang === 'en' ? en : fr
   const { portMatches } = useMiniGamesData()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [gamesPlayed, setGamesPlayed] = useState(0)
   const dl = (d: Difficulty) => lang === 'en' ? DIFFICULTY_CONFIG[d].label_en : DIFFICULTY_CONFIG[d].label_fr
   const [save, setSave] = useState<SaveData>(loadSave)
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null)
@@ -66,6 +71,12 @@ export default function MatchThePort() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const startGame = useCallback((diff: Difficulty) => {
+    // Paywall: 3 games free, game 4+ requires premium
+    if (gamesPlayed >= 3 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
+    setGamesPlayed(prev => prev + 1)
     const config = DIFFICULTY_CONFIG[diff]
     const selectedPairs = shuffleArray(portMatches).slice(0, config.pairs)
 
@@ -84,7 +95,7 @@ export default function MatchThePort() {
     setGameState('playing')
     setEarnedStars(0)
     setLockBoard(false)
-  }, [])
+  }, [gamesPlayed, hasPremiumAccess])
 
   const handleCardClick = useCallback((cardId: string) => {
     if (lockBoard || gameState !== 'playing') return
@@ -231,6 +242,7 @@ export default function MatchThePort() {
               })}
             </div>
           </motion.div>
+          <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="match_the_port" title={t('Match the Port Premium', 'Premium Match the Port')} description={t('Les 3 premieres parties sont gratuites. Passez a Premium pour jouer sans limite !', 'The first 3 games are free. Upgrade to Premium to play without limits!')} />
         </div>
       </div>
     )
@@ -455,6 +467,7 @@ export default function MatchThePort() {
             </motion.div>
           )}
         </AnimatePresence>
+        <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="match_the_port" title={t('Match the Port Premium', 'Premium Match the Port')} description={t('Les 3 premieres parties sont gratuites. Passez a Premium pour jouer sans limite !', 'The first 3 games are free. Upgrade to Premium to play without limits!')} />
       </div>
     </div>
   )

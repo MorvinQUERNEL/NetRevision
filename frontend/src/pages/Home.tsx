@@ -1,10 +1,14 @@
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, BookOpen, Brain, Award, Calculator, ClipboardCheck } from 'lucide-react'
+import { ArrowRight, BookOpen, Brain, Award, Calculator, ClipboardCheck, Crown, Lock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation, useChapters, useChaptersByProgram, useFormationFromUrl } from '../hooks/useTranslation'
 import ChapterCard from '../components/ChapterCard'
 import NeonOrbs from '../components/NeonOrbs'
+import Paywall from '../components/Paywall'
 import { useProgressStore } from '../stores/progressStore'
+import { useAuthStore } from '../stores/authStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
 import { FORMATIONS, getFormation, isValidFormation } from '../stores/formationStore'
 import { getIcon } from '../utils/iconMap'
 
@@ -17,6 +21,11 @@ export default function Home() {
   const allChapters = useChapters()
   const { chapters, chapters2, chapters3, chapters4, chapters5, chapters6 } = useChaptersByProgram()
   const programChapters = [chapters, chapters2, chapters3, chapters4, chapters5, chapters6]
+  const { isAuthenticated } = useAuthStore()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+
+  const showUpgradeBanner = isAuthenticated && !hasPremiumAccess
 
   const totalChapters = allChapters.length
   const features = [
@@ -135,7 +144,7 @@ export default function Home() {
             { value: '49', labelFr: 'chapitres', labelEn: 'chapters' },
             { value: '690+', labelFr: 'questions', labelEn: 'questions' },
             { value: '25h+', labelFr: 'de contenu', labelEn: 'of content' },
-            { value: '100%', labelFr: 'gratuit', labelEn: 'free' },
+            { value: 'Essai', labelFr: 'gratuit', labelEn: 'free trial' },
           ]).map(s => ({ value: s.value, label: t(s.labelFr, s.labelEn) })).map((s, i) => (
             <motion.div key={i} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }}
               style={{ padding: '24px 20px', textAlign: 'left', borderRight: i < 3 ? '1px solid var(--border)' : 'none' }}
@@ -177,8 +186,105 @@ export default function Home() {
       </section>
 
       {/* Dynamic Programs */}
-      {meta.programs.map((prog, pIdx) => (
+      {meta.programs.map((prog, pIdx) => {
+        // Programs 4+ (index 3+) are premium — their chapters start at globalIndex >= 3
+        const isPremiumProgram = pIdx >= 1 // Programs 2+ have chapters at index >= 3 in some formations
+        // More accurate: check if first chapter of this program is at globalIndex >= 3
+        const firstChapterOfProgram = (programChapters[pIdx] || [])[0]
+        const firstGlobalIndex = firstChapterOfProgram ? allChapters.findIndex(c => c.id === firstChapterOfProgram.id) : 0
+        const programLocked = showUpgradeBanner && firstGlobalIndex >= 3
+
+        return (
         <div key={prog.id}>
+          {/* Upgrade banner before first locked program */}
+          {programLocked && pIdx > 0 && firstGlobalIndex === 3 && (
+            <section style={{ maxWidth: 1200, margin: '0 auto', padding: '20px 24px 40px' }}>
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                style={{
+                  background: 'var(--bg-secondary)',
+                  border: '2px solid var(--accent)',
+                  padding: '32px 36px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 24,
+                  position: 'relative',
+                  overflow: 'hidden',
+                }}
+              >
+                <div style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 3,
+                  background: 'linear-gradient(90deg, var(--accent), #a855f7, var(--accent))',
+                }} />
+                <div style={{ flex: 1 }}>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    marginBottom: 10,
+                  }}>
+                    <div style={{
+                      width: 36,
+                      height: 36,
+                      background: 'var(--accent)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                      <Crown size={18} color="var(--bg-primary)" />
+                    </div>
+                    <h3 style={{
+                      fontFamily: 'var(--font-heading)',
+                      fontSize: 22,
+                      fontWeight: 700,
+                    }}>
+                      {t('Débloquez tout le contenu', 'Unlock all content')}
+                    </h3>
+                  </div>
+                  <p style={{
+                    fontSize: 14,
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.6,
+                    maxWidth: 480,
+                  }}>
+                    {t(
+                      `Accédez aux ${allChapters.length} chapitres, examens illimités, simulateur CLI et bien plus avec Premium.`,
+                      `Access all ${allChapters.length} chapters, unlimited exams, CLI simulator and more with Premium.`
+                    )}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowPaywall(true)}
+                  style={{
+                    padding: '14px 28px',
+                    background: 'var(--accent)',
+                    color: 'var(--bg-primary)',
+                    fontSize: 14,
+                    fontWeight: 700,
+                    fontFamily: 'var(--font-heading)',
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    boxShadow: '0 0 25px var(--accent-glow)',
+                  }}
+                >
+                  <Crown size={16} /> {t('Passer à Premium', 'Upgrade to Premium')}
+                </button>
+              </motion.div>
+            </section>
+          )}
+
           <section id={`programme${pIdx + 1}`} style={{ maxWidth: 1200, margin: '0 auto', padding: pIdx === 0 ? '0 24px 80px' : '40px 24px 40px' }}>
             <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} style={{ marginBottom: 40 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
@@ -186,6 +292,25 @@ export default function Home() {
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: prog.color, textTransform: 'uppercase', letterSpacing: '2px' }}>
                   {t(`// programme ${pIdx + 1} — ${prog.name.toLowerCase()}`, `// program ${pIdx + 1} — ${prog.nameEn.toLowerCase()}`)}
                 </div>
+                {programLocked && (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '3px 10px',
+                    background: 'var(--accent)',
+                    marginLeft: 4,
+                  }}>
+                    <Crown size={11} color="var(--bg-primary)" />
+                    <span style={{
+                      fontSize: 10,
+                      fontFamily: 'var(--font-mono)',
+                      fontWeight: 700,
+                      color: 'var(--bg-primary)',
+                      letterSpacing: '0.5px',
+                    }}>PREMIUM</span>
+                  </div>
+                )}
               </div>
               <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, fontWeight: 700, letterSpacing: '-1px', marginBottom: 8 }}>
                 {t(`Programme ${pIdx + 1} — ${prog.name}`, `Program ${pIdx + 1} — ${prog.nameEn}`)}
@@ -217,13 +342,15 @@ export default function Home() {
                   <ClipboardCheck size={18} color={prog.color} />
                   <span style={{ fontFamily: 'var(--font-heading)', fontSize: 15, fontWeight: 600 }}>{t(`Examen - Programme ${pIdx + 1}`, `Exam - Program ${pIdx + 1}`)}</span>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-muted)' }}>50 questions</span>
+                  {programLocked && <Lock size={12} color="var(--text-muted)" />}
                 </div>
                 <ArrowRight size={16} color="var(--text-muted)" />
               </motion.div>
             </Link>
           </section>
         </div>
-      ))}
+        )
+      })}
 
       {/* Tools */}
       <section style={{ maxWidth: 1200, margin: '0 auto', padding: '40px 24px 80px' }}>
@@ -254,6 +381,17 @@ export default function Home() {
           })}
         </div>
       </section>
+
+      <Paywall
+        isOpen={showPaywall}
+        onClose={() => setShowPaywall(false)}
+        feature="unlimited-chapters"
+        title={t('Débloquez tout le contenu', 'Unlock all content')}
+        description={t(
+          `Accédez aux ${allChapters.length} chapitres et à tous les outils`,
+          `Access all ${allChapters.length} chapters and all tools`
+        )}
+      />
 
       <style>{`
         @media (max-width: 768px) {

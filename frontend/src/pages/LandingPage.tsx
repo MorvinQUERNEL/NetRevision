@@ -159,7 +159,7 @@ export default function LandingPage() {
               fontFamily: 'var(--font-mono)', fontSize: 13, color: '#00e5a0',
             }}>
               <span style={{ width: 6, height: 6, background: '#00e5a0', display: 'inline-block', animation: 'pulse 2s infinite' }} />
-              <span style={{ opacity: 0.5 }}>$</span> {t('reseaux, CCNA & DevOps — 100% gratuit', 'networking, CCNA & DevOps — 100% free')}
+              <span style={{ opacity: 0.5 }}>$</span> {t('reseaux, CCNA & DevOps — Freemium', 'networking, CCNA & DevOps — Freemium')}
             </div>
 
             <h1 style={{
@@ -176,7 +176,7 @@ export default function LandingPage() {
               maxWidth: 580, marginBottom: 40, fontWeight: 300,
             }}>
               {t(
-                'Que tu sois etudiant, professionnel en reconversion ou simplement curieux, explore 2 formations completes, 87 chapitres, 1000+ QCM, des simulateurs CLI et bien plus — 100% gratuit.',
+                'Que tu sois etudiant, professionnel en reconversion ou simplement curieux, explore 2 formations completes, 87 chapitres, 1000+ QCM, des simulateurs CLI et bien plus — Essai gratuit, ensuite 19.99€/mois pour le premium.',
                 'Whether you\'re a student, career changer or simply curious, explore 2 complete courses, 87 chapters, 1000+ quizzes, CLI simulators and much more — 100% free.'
               )}
             </p>
@@ -520,7 +520,7 @@ export default function LandingPage() {
             </h2>
             <p style={{ fontSize: 16, color: '#94a3b8', marginBottom: 40, fontWeight: 300, lineHeight: 1.7 }}>
               {t(
-                'Etudiants, candidats CCNA ou passionnes de reseaux — rejoins NetRevision. Inscription en 30 secondes, 100% gratuit.',
+                'Etudiants, candidats CCNA ou passionnes de reseaux — rejoins NetRevision. Inscription en 30 secondes. Essai gratuit, puis premium à 19.99€/mois.',
                 'Students, CCNA candidates or networking enthusiasts — join NetRevision. Sign up in 30 seconds, 100% free.'
               )}
             </p>

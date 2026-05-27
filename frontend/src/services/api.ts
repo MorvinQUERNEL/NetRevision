@@ -91,4 +91,17 @@ export const api = {
 
   resetPassword: (token: string, password: string) =>
     request<{ message: string }>('/password/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
+
+  // Subscription
+  getSubscriptionStatus: () =>
+    request<{ success: boolean; subscription: any; hasPremiumAccess: boolean }>('/subscription/status'),
+
+  createCheckoutSession: (data: { interval: 'month' | 'year'; formation?: string; success_url?: string; cancel_url?: string }) =>
+    request<{ success: boolean; checkout_url: string; session_id: string }>('/subscription/create-checkout', { method: 'POST', body: JSON.stringify(data) }),
+
+  cancelSubscription: (data?: { immediate?: boolean }) =>
+    request<{ success: boolean; message: string; subscription?: any }>('/subscription/cancel', { method: 'POST', body: JSON.stringify(data || {}) }),
+
+  createPortalSession: (data?: { formation?: string }) =>
+    request<{ success: boolean; portal_url: string }>('/subscription/portal', { method: 'POST', body: JSON.stringify(data || {}) }),
 }

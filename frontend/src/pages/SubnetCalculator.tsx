@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Calculator, ArrowRight, RotateCcw } from 'lucide-react'
+import { Calculator, ArrowRight, RotateCcw, Lock } from 'lucide-react'
 import { useTranslation } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 function ipToNum(ip: string): number {
   const parts = ip.split('.').map(Number)
@@ -63,6 +65,8 @@ function calculate(ip: string, cidr: number): SubnetResult | null {
 
 export default function SubnetCalculator() {
   const { t } = useTranslation()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
 
   const [ip, setIp] = useState('192.168.1.0')
   const [cidr, setCidr] = useState(24)
@@ -70,6 +74,12 @@ export default function SubnetCalculator() {
   const [error, setError] = useState('')
 
   const handleCalculate = () => {
+    // Paywall: /24 and /16 free, other prefix values → paywall
+    if (cidr !== 24 && cidr !== 16 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
+
     setError('')
     const r = calculate(ip, cidr)
     if (!r) {
@@ -319,7 +329,9 @@ export default function SubnetCalculator() {
             </div>
           )}
         </motion.div>
+        
       </div>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="subnet-calculator" />}
     </div>
   )
 }

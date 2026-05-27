@@ -19,6 +19,8 @@ import {
 import { type Protocol } from '../data/protocols'
 import { useLangStore } from '../stores/langStore'
 import { useProtocols } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 const categoryIcons: Record<string, React.ReactNode> = {
   Routage: <Network size={14} />,
@@ -417,6 +419,9 @@ export default function ProtocolComparator() {
   const lang = useLangStore((s) => s.lang)
   const t = (fr: string, en: string) => lang === 'en' ? en : fr
   const { protocols, protocolCategories } = useProtocols()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [comparisonCount, setComparisonCount] = useState(0)
 
   const [leftId, setLeftId] = useState('')
   const [rightId, setRightId] = useState('')
@@ -431,6 +436,25 @@ export default function ProtocolComparator() {
   const leftProtocol = protocols.find(p => p.id === leftId)
   const rightProtocol = protocols.find(p => p.id === rightId)
   const bothSelected = leftProtocol && rightProtocol
+
+  // Track comparisons: when both sides change to form a new comparison
+  const handleLeftChange = (id: string) => {
+    if (rightId && comparisonCount >= 1 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
+    setLeftId(id)
+    if (rightId) setComparisonCount(c => c + 1)
+  }
+
+  const handleRightChange = (id: string) => {
+    if (leftId && comparisonCount >= 1 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
+    setRightId(id)
+    if (leftId) setComparisonCount(c => c + 1)
+  }
 
   const handleSwap = () => {
     setLeftId(rightId)
@@ -529,7 +553,7 @@ export default function ProtocolComparator() {
         >
           <ProtocolSelect
             value={leftId}
-            onChange={setLeftId}
+            onChange={handleLeftChange}
             otherValue={rightId}
             filteredProtocols={filteredProtocols}
             allProtocols={protocols}
@@ -561,7 +585,7 @@ export default function ProtocolComparator() {
 
           <ProtocolSelect
             value={rightId}
-            onChange={setRightId}
+            onChange={handleRightChange}
             otherValue={leftId}
             filteredProtocols={filteredProtocols}
             allProtocols={protocols}
@@ -958,8 +982,13 @@ export default function ProtocolComparator() {
                     whileHover={{ scale: 1.04 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => {
+                      if (comparisonCount >= 1 && !hasPremiumAccess) {
+                        setShowPaywall(true)
+                        return
+                      }
                       setLeftId(suggestion.left)
                       setRightId(suggestion.right)
+                      setComparisonCount(c => c + 1)
                     }}
                     style={{
                       background: 'var(--bg-tertiary)',
@@ -988,6 +1017,8 @@ export default function ProtocolComparator() {
           )}
         </AnimatePresence>
       </div>
+
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="protocol-comparator" />}
 
       {/* Responsive styles via a style tag for media queries */}
       <style>{`

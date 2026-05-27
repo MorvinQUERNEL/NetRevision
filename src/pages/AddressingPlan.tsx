@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Network, Plus, Trash2, Play, RotateCcw, Download, AlertTriangle, ChevronDown, Info } from 'lucide-react'
 import jsPDF from 'jspdf'
 import { useLangStore } from '../stores/langStore'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -374,6 +376,9 @@ export default function AddressingPlan() {
   const lang = useLangStore((s) => s.lang)
   const t = (fr: string, en: string) => lang === 'en' ? en : fr
   const PRESETS = lang === 'en' ? PRESETS_EN : PRESETS_FR
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [generateCount, setGenerateCount] = useState(0)
   const [baseNetwork, setBaseNetwork] = useState('192.168.1.0')
   const [baseCidr, setBaseCidr] = useState(24)
   const [requirements, setRequirements] = useState<SubnetRequirement[]>([
@@ -414,6 +419,11 @@ export default function AddressingPlan() {
   }
 
   const handleGenerate = () => {
+    // Paywall: 1 example free, more → paywall
+    if (generateCount >= 1 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
     setError('')
     const { plan: result, error: err } = generateVLSMPlan(baseNetwork, baseCidr, requirements, t)
     if (err) {
@@ -421,6 +431,7 @@ export default function AddressingPlan() {
       setPlan(null)
     } else {
       setPlan(result)
+      setGenerateCount(c => c + 1)
     }
   }
 
@@ -1148,6 +1159,7 @@ export default function AddressingPlan() {
           }
         `}</style>
       </div>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="addressing-plan" />}
     </div>
   )
 }

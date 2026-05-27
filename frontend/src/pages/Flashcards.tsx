@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { RotateCcw, ArrowRight, ArrowLeft, Shuffle, BookOpen } from 'lucide-react'
 import { type Flashcard } from '../data/flashcardsData'
 import { useFlashcards, useTranslation } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 function shuffleArray<T>(arr: T[]): T[] {
   const shuffled = [...arr]
@@ -16,6 +18,8 @@ function shuffleArray<T>(arr: T[]): T[] {
 export default function Flashcards() {
   const { t } = useTranslation()
   const flashcardData = useFlashcards()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
   const categories = useMemo(() => [...new Set(flashcardData.map(f => f.category))], [flashcardData])
   const [selectedCat, setSelectedCat] = useState<string | null>(null)
   const [cards, setCards] = useState<Flashcard[]>([])
@@ -37,6 +41,12 @@ export default function Flashcards() {
   const handleAnswer = (isKnown: boolean) => {
     if (isKnown) setKnown(k => k + 1)
     else setUnknown(u => u + 1)
+    // Paywall: 5 first cards free, card 6+ requires premium
+    if (currentIdx >= 4 && !hasPremiumAccess) {
+      setFlipped(false)
+      setShowPaywall(true)
+      return
+    }
     setFlipped(false)
     setTimeout(() => setCurrentIdx(i => i + 1), 150)
   }
@@ -237,6 +247,7 @@ export default function Flashcards() {
           </div>
         )}
       </div>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="flashcards" />}
     </div>
   )
 }

@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom'
 import { type HeaderField } from '../data/miniGamesData'
 import { useLangStore } from '../stores/langStore'
 import { useMiniGamesData } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 type Category = 'Ethernet' | 'IP' | 'TCP'
 
@@ -70,6 +72,9 @@ export default function BuildTheHeader() {
   const lang = useLangStore((s) => s.lang)
   const t = (fr: string, en: string) => lang === 'en' ? en : fr
   const { headerFields } = useMiniGamesData()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [gamesPlayed, setGamesPlayed] = useState(0)
   const ROUND_LABELS = lang === 'en' ? ROUND_LABELS_EN : ROUND_LABELS_FR
   const [save, setSave] = useState<SaveData>(loadSave)
   const [gameState, setGameState] = useState<'intro' | 'playing' | 'round_complete' | 'final'>('intro')
@@ -89,12 +94,18 @@ export default function BuildTheHeader() {
   const categoryFields = headerFields.filter(f => f.category === currentCategory).sort((a, b) => a.position - b.position)
 
   const startGame = useCallback(() => {
+    // Paywall: 3 games free, game 4+ requires premium
+    if (gamesPlayed >= 3 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
+    setGamesPlayed(prev => prev + 1)
     setRoundIndex(0)
     setRoundResults([])
     setTimer(0)
     setGameState('playing')
     initRound(0)
-  }, [])
+  }, [gamesPlayed, hasPremiumAccess])
 
   const initRound = (idx: number) => {
     const cat = ROUND_ORDER[idx]
@@ -309,6 +320,7 @@ export default function BuildTheHeader() {
               {t('COMMENCER', 'START')}
             </motion.button>
           </motion.div>
+          <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="build_the_header" title={t('Build the Header Premium', 'Premium Build the Header')} description={t('Les 3 premieres parties sont gratuites. Passez a Premium pour jouer sans limite !', 'The first 3 games are free. Upgrade to Premium to play without limits!')} />
         </div>
       </div>
     )
@@ -391,6 +403,7 @@ export default function BuildTheHeader() {
               </Link>
             </div>
           </motion.div>
+          <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="build_the_header" title={t('Build the Header Premium', 'Premium Build the Header')} description={t('Les 3 premieres parties sont gratuites. Passez a Premium pour jouer sans limite !', 'The first 3 games are free. Upgrade to Premium to play without limits!')} />
         </div>
       </div>
     )

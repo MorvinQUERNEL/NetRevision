@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import type { QuizQuestion } from '../data/quizzes'
 import { useTranslation, useChapters, useQuizzes } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -68,6 +70,8 @@ export default function RandomQuiz() {
   const { t } = useTranslation()
   const allChapters = useChapters()
   const allQuizzes = useQuizzes()
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
 
   /* ----- Chapter label map ----- */
   const chapterLabelMap: Record<number, string> = useMemo(() => {
@@ -208,10 +212,15 @@ export default function RandomQuiz() {
 
   /* ----- Navigation ----- */
   const goNext = useCallback(() => {
+    // Paywall: 5 questions free, question 6+ requires premium
+    if (currentIndex >= 4 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
     if (currentIndex < totalQuestions - 1) {
       setCurrentIndex((i) => i + 1)
     }
-  }, [currentIndex, totalQuestions])
+  }, [currentIndex, totalQuestions, hasPremiumAccess])
 
   const goPrev = useCallback(() => {
     if (currentIndex > 0) {
@@ -1068,6 +1077,7 @@ export default function RandomQuiz() {
           )}
         </AnimatePresence>
       </div>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="random-quiz" />}
     </div>
   )
 }

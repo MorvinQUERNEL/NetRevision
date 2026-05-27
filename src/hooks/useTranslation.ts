@@ -103,6 +103,35 @@ import { glossaryTerms as devopsGlossaryTerms_en } from '../data/devops/glossary
 import { flashcardData as devopsFlashcardData_en } from '../data/devops/flashcardsData_en'
 import { cliLabs as devopsCliLabs_en } from '../data/devops/cliLabs_en'
 
+// WebDev formation data (FR + EN)
+import { chapters as webdevChapters1 } from '../data/webdev/chapters1'
+import { chapters as webdevChapters2 } from '../data/webdev/chapters2'
+import { chapters as webdevChapters3 } from '../data/webdev/chapters3'
+import { chapters as webdevChapters4 } from '../data/webdev/chapters4'
+import { chapters as webdevChapters5 } from '../data/webdev/chapters5'
+import { chapters as webdevChapters6 } from '../data/webdev/chapters6'
+import { chapters as webdevChapters1_en } from '../data/webdev/chapters1_en'
+import { chapters as webdevChapters2_en } from '../data/webdev/chapters2_en'
+import { chapters as webdevChapters3_en } from '../data/webdev/chapters3_en'
+import { chapters as webdevChapters4_en } from '../data/webdev/chapters4_en'
+import { chapters as webdevChapters5_en } from '../data/webdev/chapters5_en'
+import { chapters as webdevChapters6_en } from '../data/webdev/chapters6_en'
+import { quizzes as webdevQuizzes1 } from '../data/webdev/quizzes1'
+import { quizzes as webdevQuizzes2 } from '../data/webdev/quizzes2'
+import { quizzes as webdevQuizzes3 } from '../data/webdev/quizzes3'
+import { quizzes as webdevQuizzes4 } from '../data/webdev/quizzes4'
+import { quizzes as webdevQuizzes5 } from '../data/webdev/quizzes5'
+import { quizzes as webdevQuizzes6 } from '../data/webdev/quizzes6'
+import { finalExamQuestions as webdevFinalExam1 } from '../data/webdev/finalExam1'
+import { finalExamQuestions as webdevFinalExam2 } from '../data/webdev/finalExam2'
+import { finalExamQuestions as webdevFinalExam3 } from '../data/webdev/finalExam3'
+import { finalExamQuestions as webdevFinalExam4 } from '../data/webdev/finalExam4'
+import { finalExamQuestions as webdevFinalExam5 } from '../data/webdev/finalExam5'
+import { finalExamQuestions as webdevFinalExam6 } from '../data/webdev/finalExam6'
+import { glossaryTerms as webdevGlossaryTerms } from '../data/webdev/glossaryTerms'
+import { flashcardData as webdevFlashcardData } from '../data/webdev/flashcardsData'
+import { cliLabs as webdevCliLabs } from '../data/webdev/cliLabs'
+
 // --- Formation from URL hook ---
 export function useFormationFromUrl(): string {
   const { formation } = useParams<{ formation: string }>()
@@ -127,6 +156,10 @@ export function useChapters() {
   const lang = useLangStore((s) => s.lang)
   const formation = useFormationFromUrl()
 
+  if (formation === 'webdev') {
+    if (lang === 'en') return [...webdevChapters1_en, ...webdevChapters2_en, ...webdevChapters3_en, ...webdevChapters4_en, ...webdevChapters5_en, ...webdevChapters6_en]
+    return [...webdevChapters1, ...webdevChapters2, ...webdevChapters3, ...webdevChapters4, ...webdevChapters5, ...webdevChapters6]
+  }
   if (formation === 'devops') {
     if (lang === 'en') return [...devopsChapters1_en, ...devopsChapters2_en, ...devopsChapters3_en, ...devopsChapters4_en, ...devopsChapters5_en, ...devopsChapters6_en]
     return [...devopsChapters1, ...devopsChapters2, ...devopsChapters3, ...devopsChapters4, ...devopsChapters5, ...devopsChapters6]
@@ -141,6 +174,16 @@ export function useChaptersByProgram() {
   const lang = useLangStore((s) => s.lang)
   const formation = useFormationFromUrl()
 
+  if (formation === 'webdev') {
+    if (lang === 'en') return {
+      chapters: webdevChapters1_en, chapters2: webdevChapters2_en, chapters3: webdevChapters3_en,
+      chapters4: webdevChapters4_en, chapters5: webdevChapters5_en, chapters6: webdevChapters6_en,
+    }
+    return {
+      chapters: webdevChapters1, chapters2: webdevChapters2, chapters3: webdevChapters3,
+      chapters4: webdevChapters4, chapters5: webdevChapters5, chapters6: webdevChapters6,
+    }
+  }
   if (formation === 'devops') {
     if (lang === 'en') return {
       chapters: devopsChapters1_en, chapters2: devopsChapters2_en, chapters3: devopsChapters3_en,
@@ -161,6 +204,9 @@ export function useQuizzes() {
   const lang = useLangStore((s) => s.lang)
   const formation = useFormationFromUrl()
 
+  if (formation === 'webdev') {
+    return { ...webdevQuizzes1, ...webdevQuizzes2, ...webdevQuizzes3, ...webdevQuizzes4, ...webdevQuizzes5, ...webdevQuizzes6 }
+  }
   if (formation === 'devops') {
     if (lang === 'en') return { ...devopsQuizzes1_en, ...devopsQuizzes2_en, ...devopsQuizzes3_en, ...devopsQuizzes4_en, ...devopsQuizzes5_en, ...devopsQuizzes6_en }
     return { ...devopsQuizzes1, ...devopsQuizzes2, ...devopsQuizzes3, ...devopsQuizzes4, ...devopsQuizzes5, ...devopsQuizzes6 }
@@ -175,6 +221,13 @@ export function useFinalExam(examNumber: number) {
   const lang = useLangStore((s) => s.lang)
   const formation = useFormationFromUrl()
 
+  if (formation === 'webdev') {
+    const webdevExams: Record<number, typeof webdevFinalExam1> = {
+      1: webdevFinalExam1, 2: webdevFinalExam2, 3: webdevFinalExam3,
+      4: webdevFinalExam4, 5: webdevFinalExam5, 6: webdevFinalExam6,
+    }
+    return webdevExams[examNumber] || webdevExams[1]
+  }
   if (formation === 'devops') {
     if (lang === 'en') {
       const devopsExamsEn: Record<number, typeof devopsFinalExam1_en> = {
@@ -204,6 +257,7 @@ export function useFinalExam(examNumber: number) {
 export function useGlossary() {
   const lang = useLangStore((s) => s.lang)
   const formation = useFormationFromUrl()
+  if (formation === 'webdev') return webdevGlossaryTerms
   if (formation === 'devops') return lang === 'en' ? devopsGlossaryTerms_en : devopsGlossaryTerms
   return lang === 'en' ? glossaryTerms_en : glossaryTerms
 }
@@ -211,6 +265,7 @@ export function useGlossary() {
 export function useFlashcards() {
   const lang = useLangStore((s) => s.lang)
   const formation = useFormationFromUrl()
+  if (formation === 'webdev') return webdevFlashcardData
   if (formation === 'devops') return lang === 'en' ? devopsFlashcardData_en : devopsFlashcardData
   return lang === 'en' ? flashcardData_en : flashcardData
 }
@@ -231,6 +286,7 @@ export function useLevels() {
 export function useCliLabs() {
   const lang = useLangStore((s) => s.lang)
   const formation = useFormationFromUrl()
+  if (formation === 'webdev') return webdevCliLabs as any[]
   if (formation === 'devops') return (lang === 'en' ? devopsCliLabs_en : devopsCliLabs) as any[]
   return lang === 'en' ? cliLabs_en : cliLabs
 }

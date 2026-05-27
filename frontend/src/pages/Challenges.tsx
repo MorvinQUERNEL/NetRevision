@@ -5,6 +5,8 @@ import { useProgressStore, ProgressRecord } from '../stores/progressStore'
 import { useAuthStore } from '../stores/authStore'
 import { useLangStore } from '../stores/langStore'
 import { useChapters, useChaptersByProgram, useFormationFromUrl } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -392,6 +394,8 @@ function getCompletedHistoryWeeks(): WeekData[] {
 export default function Challenges() {
   const lang = useLangStore((s) => s.lang)
   const t = (fr: string, en: string) => lang === 'en' ? en : fr
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
   const tTitle = (id: string) => lang === 'en' ? (challengeI18n[id]?.title_en ?? id) : (challengeI18n[id]?.title_fr ?? id)
   const tDesc = (id: string) => lang === 'en' ? (challengeI18n[id]?.description_en ?? '') : (challengeI18n[id]?.description_fr ?? '')
   const { records } = useProgressStore()
@@ -784,6 +788,7 @@ export default function Challenges() {
               const progress = state?.progress ?? 0
               const completed = state?.completed ?? false
               const pct = Math.min((progress / template.target) * 100, 100)
+              const isLocked = index >= 1 && !hasPremiumAccess
 
               return (
                 <motion.div
@@ -791,6 +796,7 @@ export default function Challenges() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: index * 0.1 }}
+                  onClick={isLocked ? () => setShowPaywall(true) : undefined}
                   style={{
                     background: 'var(--bg-secondary)',
                     border: completed
@@ -799,10 +805,14 @@ export default function Challenges() {
                     padding: 28,
                     position: 'relative',
                     overflow: 'hidden',
+                    cursor: isLocked ? 'pointer' : 'default',
+                    opacity: isLocked ? 0.5 : 1,
+                    filter: isLocked ? 'blur(2px)' : 'none',
+                    pointerEvents: isLocked ? 'auto' : 'auto',
                   }}
                 >
                   {/* Completed overlay glow */}
-                  {completed && (
+                  {completed && !isLocked && (
                     <div
                       style={{
                         position: 'absolute',
@@ -1109,6 +1119,7 @@ export default function Challenges() {
           }
         }
       `}</style>
+      <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="weekly_challenges" title={t('Defis Hebdomadaires Premium', 'Premium Weekly Challenges')} description={t('Le premier defi est gratuit. Passez a Premium pour acceder aux 3 defis hebdomadaires !', 'The first challenge is free. Upgrade to Premium to access all 3 weekly challenges!')} />
     </div>
   )
 }

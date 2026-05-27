@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Brain, CheckCircle, XCircle, ArrowRight, RotateCcw, Timer, Flame, Trophy, Zap } from 'lucide-react'
+import { Brain, CheckCircle, XCircle, ArrowRight, RotateCcw, Timer, Flame, Trophy, Zap, Lock } from 'lucide-react'
 import { useProgressStore } from '../stores/progressStore'
 import { useAuthStore } from '../stores/authStore'
 import { useTranslation } from '../hooks/useTranslation'
+import { useSubscriptionStore } from '../stores/subscriptionStore'
+import Paywall from '../components/Paywall'
 
 // --- Subnet math (reused from SubnetCalculator) ---
 
@@ -194,6 +196,8 @@ const TOTAL_QUESTIONS = 10
 export default function SubnetExercises() {
   const { t, lang } = useTranslation()
   const TYPE_LABELS = lang === 'en' ? TYPE_LABELS_EN : TYPE_LABELS_FR
+  const { hasPremiumAccess } = useSubscriptionStore()
+  const [showPaywall, setShowPaywall] = useState(false)
 
   const [difficulty, setDifficulty] = useState<Difficulty>('easy')
   const [timerEnabled, setTimerEnabled] = useState(false)
@@ -220,6 +224,11 @@ export default function SubnetExercises() {
       setFinished(true)
       return
     }
+    // Paywall: 1st exercise free, exercise 2+ requires premium
+    if (questionNum >= 1 && !hasPremiumAccess) {
+      setShowPaywall(true)
+      return
+    }
     const q = generateQuestion(difficulty, t)
     setQuestion(q)
     setQuestionNum(prev => prev + 1)
@@ -228,7 +237,7 @@ export default function SubnetExercises() {
     setShowHint(false)
     setTimeLeft(30)
     setTimeout(() => inputRef.current?.focus(), 50)
-  }, [difficulty, questionNum])
+  }, [difficulty, questionNum, hasPremiumAccess])
 
   const handleSubmitAnswer = useCallback(() => {
     if (!question || showResult || !userAnswer.trim()) return
@@ -331,12 +340,19 @@ export default function SubnetExercises() {
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 {(['easy', 'medium', 'hard'] as Difficulty[]).map(d => (
-                  <button key={d} onClick={() => setDifficulty(d)} style={{
+                  <button key={d} onClick={() => {
+                    if (d !== 'easy' && !hasPremiumAccess) {
+                      setShowPaywall(true)
+                      return
+                    }
+                    setDifficulty(d)
+                  }} style={{
                     flex: 1, padding: '14px 16px', background: difficulty === d ? `${difficultyColors[d]}15` : 'var(--bg-primary)',
                     border: `1px solid ${difficulty === d ? difficultyColors[d] : 'var(--border)'}`,
                     color: difficulty === d ? difficultyColors[d] : 'var(--text-secondary)',
                     fontSize: 14, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                     textTransform: 'capitalize',
+                    position: 'relative' as const,
                   }}>
                     {difficultyLabels[d]}
                     <div style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginTop: 4, fontWeight: 400 }}>
@@ -390,6 +406,7 @@ export default function SubnetExercises() {
             </button>
           </motion.div>
         </div>
+        {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="subnet-exercises" />}
       </div>
     )
   }
@@ -614,6 +631,7 @@ export default function SubnetExercises() {
           </motion.div>
         )}
       </div>
+      {showPaywall && <Paywall isOpen={showPaywall} onClose={() => setShowPaywall(false)} feature="subnet-exercises" />}
     </div>
   )
 }
