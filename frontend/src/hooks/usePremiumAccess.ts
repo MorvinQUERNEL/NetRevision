@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useSubscriptionStore } from '../stores/subscriptionStore';
+import { useFeatureFlagsStore } from '../stores/featureFlagsStore';
 
 interface UsePremiumAccessReturn {
   checkAccess: (feature: string, chapterIndex?: number) => boolean;
@@ -13,13 +14,17 @@ interface UsePremiumAccessReturn {
 
 export const usePremiumAccess = (): UsePremiumAccessReturn => {
   const { checkPremiumAccess, hasPremiumAccess } = useSubscriptionStore();
-  
+  const paywallEnabled = useFeatureFlagsStore((s) => s.paywallEnabled);
+
   const [isPaywallOpen, setIsPaywallOpen] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState('');
   const [paywallTitle, setPaywallTitle] = useState('');
   const [paywallDescription, setPaywallDescription] = useState('');
 
   const checkAccess = useCallback((feature: string, chapterIndex?: number): boolean => {
+    // Mode gratuit global : tout accessible
+    if (!paywallEnabled) return true;
+
     // If user has premium access, they can access everything
     if (hasPremiumAccess) {
       return true;
@@ -61,18 +66,20 @@ export const usePremiumAccess = (): UsePremiumAccessReturn => {
     ];
 
     return !premiumOnlyFeatures.includes(feature);
-  }, [hasPremiumAccess]);
+  }, [hasPremiumAccess, paywallEnabled]);
 
   const showPaywall = useCallback((
-    feature: string, 
-    title?: string, 
+    feature: string,
+    title?: string,
     description?: string
   ) => {
+    // En mode gratuit, on n'ouvre jamais le paywall
+    if (!paywallEnabled) return;
     setPaywallFeature(feature);
     setPaywallTitle(title || getDefaultTitle(feature));
     setPaywallDescription(description || getDefaultDescription(feature));
     setIsPaywallOpen(true);
-  }, []);
+  }, [paywallEnabled]);
 
   const closePaywall = useCallback(() => {
     setIsPaywallOpen(false);

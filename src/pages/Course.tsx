@@ -6,6 +6,7 @@ import { useTranslation, useChapters, useFormationFromUrl } from '../hooks/useTr
 import { useProgressStore } from '../stores/progressStore'
 import { useAuthStore } from '../stores/authStore'
 import { useSubscriptionStore } from '../stores/subscriptionStore'
+import { useFeatureFlagsStore } from '../stores/featureFlagsStore'
 import { usePremiumAccess } from '../hooks/usePremiumAccess'
 import AudioPlayer from '../components/AudioPlayer'
 import Paywall from '../components/Paywall'
@@ -24,6 +25,7 @@ export default function Course() {
   const { markCourseComplete: markComplete, records } = useProgressStore()
   const { updatePoints, isAuthenticated } = useAuthStore()
   const { hasPremiumAccess } = useSubscriptionStore()
+  const paywallEnabled = useFeatureFlagsStore((s) => s.paywallEnabled)
   const { showPaywall, closePaywall, isPaywallOpen, paywallFeature, paywallTitle, paywallDescription } = usePremiumAccess()
 
   useEffect(() => {
@@ -43,12 +45,13 @@ export default function Course() {
   const prevChapter = allChapters[chapterIndex - 1]
 
   // Premium gating: chapters 4+ (index >= 3) require premium for authenticated users
-  const isPremiumChapter = chapterIndex >= 3
-  const isLocked = isAuthenticated && isPremiumChapter && !hasPremiumAccess
+  // Désactivé globalement si paywallEnabled = false
+  const isPremiumChapter = paywallEnabled && chapterIndex >= 3
+  const isLocked = paywallEnabled && isAuthenticated && isPremiumChapter && !hasPremiumAccess
   // Allow first section as preview for locked chapters
   const isSectionLocked = isLocked && activeSection > 0
   const nextChapterIndex = nextChapter ? allChapters.findIndex(c => c.id === nextChapter.id) : -1
-  const isNextChapterLocked = isAuthenticated && nextChapterIndex >= 3 && !hasPremiumAccess
+  const isNextChapterLocked = paywallEnabled && isAuthenticated && nextChapterIndex >= 3 && !hasPremiumAccess
 
   const handleFinishChapter = async () => {
     if (!isAuthenticated) {
@@ -246,7 +249,7 @@ export default function Course() {
       <SEO
         title={chapter.title}
         description={chapter.subtitle}
-        url={`/cours/${chapter.slug}`}
+        url={`/${formation}/cours/${chapter.slug}`}
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'Course',

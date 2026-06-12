@@ -27,7 +27,7 @@ export function RolesAdmin() {
   }
   useEffect(() => { load() }, [])
 
-  async function handlePromote(user: AdminUser) {
+  async function handlePromote(user: { id: string }) {
     try {
       await adminApi.promoteUser(user.id)
       setPromoting(false)

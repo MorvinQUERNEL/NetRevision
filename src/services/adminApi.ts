@@ -201,4 +201,16 @@ export const adminApi = {
     adminRequest(`/admin/badges/${id}`, { method: 'DELETE' }),
   awardBadge: (id: number, userId: string) =>
     adminRequest(`/admin/badges/${id}/award`, { method: 'POST', body: JSON.stringify({ userId }) }),
+
+  // Settings (feature flags)
+  getSettings: () => adminRequest<{
+    paywallEnabled: boolean
+    updatedAt: string | null
+    updatedBy: { id: string; email: string; firstName: string; lastName: string } | null
+  }>('/admin/settings'),
+  updateSettings: (data: { paywallEnabled: boolean }) =>
+    adminRequest<{ ok: true; paywallEnabled: boolean; updatedAt: string }>(
+      '/admin/settings',
+      { method: 'PUT', body: JSON.stringify(data) }
+    ),
 }

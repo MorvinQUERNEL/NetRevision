@@ -7,8 +7,8 @@ export interface AuditLogEntryData {
   actorName?: string
   createdAt: string
   payload?: Record<string, unknown>
-  ipAddress?: string
-  userAgent?: string
+  ipAddress?: string | null
+  userAgent?: string | null
 }
 
 interface AuditLogEntryProps {

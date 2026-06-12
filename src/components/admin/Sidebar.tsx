@@ -9,6 +9,7 @@ import {
   Award,
   ScrollText,
   Shield,
+  Settings,
   ArrowLeft,
 } from 'lucide-react'
 import { useIsSuperAdmin } from '../../stores/authStore'
@@ -28,6 +29,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/moderation', icon: <Flag size={16} />, label: 'Modération' },
   { to: '/admin/badges', icon: <Award size={16} />, label: 'Badges' },
   { to: '/admin/audit-log', icon: <ScrollText size={16} />, label: 'Audit log' },
+  { to: '/admin/parametres', icon: <Settings size={16} />, label: 'Paramètres' },
 ]
 
 export function Sidebar() {

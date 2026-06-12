@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Crown, Check, Zap, Shield } from 'lucide-react'
 import { useSubscriptionStore } from '../stores/subscriptionStore'
+import { useFeatureFlagsStore } from '../stores/featureFlagsStore'
 import { useTranslation } from '../hooks/useTranslation'
 
 interface PaywallProps {
@@ -14,10 +15,12 @@ interface PaywallProps {
 
 export default function Paywall({ isOpen, onClose, feature, title, description }: PaywallProps) {
   const { createCheckoutSession, isLoading } = useSubscriptionStore()
+  const paywallEnabled = useFeatureFlagsStore((s) => s.paywallEnabled)
   const { t } = useTranslation()
   const [selectedPlan, setSelectedPlan] = useState<'month' | 'year'>('year')
 
   if (!isOpen) return null
+  if (!paywallEnabled) return null
 
   const handleUpgrade = async () => {
     try {

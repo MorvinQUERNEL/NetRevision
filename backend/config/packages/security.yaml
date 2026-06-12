@@ -19,7 +19,7 @@ security:
             security: false
 
         login:
-            pattern: ^/api/(login|register|oauth|password)
+            pattern: ^/api/(login|register|oauth|password|config)
             stateless: true
             security: false
 
@@ -35,6 +35,7 @@ security:
 
     access_control:
         - { path: ^/api/(login|register|oauth|password), roles: PUBLIC_ACCESS }
+        - { path: ^/api/config, roles: PUBLIC_ACCESS }
         - { path: ^/api/subscription/webhook, roles: PUBLIC_ACCESS }
         - { path: ^/api/admin/roles, roles: ROLE_SUPER_ADMIN }
         - { path: ^/api/admin, roles: ROLE_ADMIN }

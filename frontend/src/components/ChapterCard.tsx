@@ -6,6 +6,7 @@ import type { Chapter } from '../data/chapters'
 import { useFormationFromUrl, useChapters } from '../hooks/useTranslation'
 import { useAuthStore } from '../stores/authStore'
 import { useSubscriptionStore } from '../stores/subscriptionStore'
+import { useFeatureFlagsStore } from '../stores/featureFlagsStore'
 
 interface Props {
   chapter: Chapter
@@ -19,10 +20,11 @@ export default function ChapterCard({ chapter, index, completed }: Props) {
   const allChapters = useChapters()
   const { isAuthenticated } = useAuthStore()
   const { hasPremiumAccess } = useSubscriptionStore()
+  const paywallEnabled = useFeatureFlagsStore((s) => s.paywallEnabled)
 
   const globalIndex = allChapters.findIndex(c => c.id === chapter.id)
-  const isPremium = globalIndex >= 3
-  const isLocked = isAuthenticated && isPremium && !hasPremiumAccess
+  const isPremium = paywallEnabled && globalIndex >= 3
+  const isLocked = paywallEnabled && isAuthenticated && isPremium && !hasPremiumAccess
 
   return (
     <motion.div

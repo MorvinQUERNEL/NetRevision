@@ -8,6 +8,9 @@ import { useProgressStore } from './stores/progressStore'
 import { useNoteStore } from './stores/noteStore'
 import { useFormationStore } from './stores/formationStore'
 import { useSubscriptionStore } from './stores/subscriptionStore'
+import { useFeatureFlagsStore } from './stores/featureFlagsStore'
+import { syncPremiumWithPaywall } from './utils/syncPremiumAccess'
+import { resolveFormationOrDefault } from './utils/findFormationBySlug'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import FormationLayout from './components/FormationLayout'
@@ -130,16 +133,21 @@ const AdminPages = {
   RolesAdmin: lazy(() =>
     import('./pages/admin').then((m) => ({ default: m.RolesAdmin }))
   ),
+  SettingsAdmin: lazy(() =>
+    import('./pages/admin').then((m) => ({ default: m.SettingsAdmin }))
+  ),
 }
 
 function CourseRedirect() {
   const { slug } = useParams<{ slug: string }>()
-  return <Navigate to={`/reseaux/cours/${slug}`} replace />
+  const formation = resolveFormationOrDefault(slug ?? '')
+  return <Navigate to={`/${formation}/cours/${slug}`} replace />
 }
 
 function QuizRedirect() {
   const { slug } = useParams<{ slug: string }>()
-  return <Navigate to={`/reseaux/quiz/${slug}`} replace />
+  const formation = resolveFormationOrDefault(slug ?? '')
+  return <Navigate to={`/${formation}/quiz/${slug}`} replace />
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -171,6 +179,9 @@ export default function App() {
   const loadProgress = useProgressStore((s) => s.load)
   const loadNotes = useNoteStore((s) => s.loadAll)
   const fetchSubscriptionStatus = useSubscriptionStore((s) => s.fetchSubscriptionStatus)
+  const fetchFeatureFlags = useFeatureFlagsStore((s) => s.fetch)
+  const paywallEnabled = useFeatureFlagsStore((s) => s.paywallEnabled)
+  const featureFlagsLoaded = useFeatureFlagsStore((s) => s.isLoaded)
   const currentFormation = useFormationStore((s) => s.currentFormation)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -184,7 +195,14 @@ export default function App() {
 
   useEffect(() => {
     loadUser()
-  }, [loadUser])
+    fetchFeatureFlags()
+  }, [loadUser, fetchFeatureFlags])
+
+  useEffect(() => {
+    if (featureFlagsLoaded) {
+      syncPremiumWithPaywall(paywallEnabled)
+    }
+  }, [paywallEnabled, featureFlagsLoaded])
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -412,6 +430,14 @@ export default function App() {
                     element={
                       <Suspense fallback={null}>
                         <AdminPages.AuditLogPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="parametres"
+                    element={
+                      <Suspense fallback={null}>
+                        <AdminPages.SettingsAdmin />
                       </Suspense>
                     }
                   />

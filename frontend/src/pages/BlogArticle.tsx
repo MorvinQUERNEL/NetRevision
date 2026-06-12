@@ -10,6 +10,7 @@ const blogArticles = allArticles.filter((a) => new Date(a.publishDate) <= now)
 import { blogFaqs } from '../data/blogFaqs'
 import SEO from '../components/SEO'
 import { useTranslation } from '../hooks/useTranslation'
+import { findFormationBySlug } from '../utils/findFormationBySlug'
 
 const categoryColors: Record<string, string> = {
   tutoriel: '#00e5a0',
@@ -286,16 +287,19 @@ export default function BlogArticle() {
               <BookOpen size={18} style={{ color: 'var(--accent)' }} /> {t('Chapitres lies', 'Related Chapters')}
             </h3>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              {article.relatedChapters.map((slug) => (
-                <Link key={slug} to={`/cours/${slug}`} style={{
-                  padding: '8px 16px', background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--border)', fontFamily: 'var(--font-mono)',
-                  fontSize: 12, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 6,
-                  transition: 'border-color 0.15s',
-                }}>
-                  {slug} <ArrowRight size={12} />
-                </Link>
-              ))}
+              {article.relatedChapters
+                .map((slug) => ({ slug, formation: findFormationBySlug(slug) }))
+                .filter((c): c is { slug: string; formation: string } => c.formation !== null)
+                .map(({ slug, formation }) => (
+                  <Link key={slug} to={`/${formation}/cours/${slug}`} style={{
+                    padding: '8px 16px', background: 'var(--bg-tertiary)',
+                    border: '1px solid var(--border)', fontFamily: 'var(--font-mono)',
+                    fontSize: 12, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 6,
+                    transition: 'border-color 0.15s',
+                  }}>
+                    {slug} <ArrowRight size={12} />
+                  </Link>
+                ))}
             </div>
             <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-muted)', marginTop: 12 }}>
               {t('Connectez-vous pour acceder aux cours complets, quiz et exercices.', 'Log in to access full courses, quizzes and exercises.')}
