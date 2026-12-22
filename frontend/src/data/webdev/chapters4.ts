@@ -2378,7 +2378,7 @@ DB_HOST=localhost
 DB_PORT=3306
 DB_NAME=ma_formation
 DB_USER=revision_user
-DB_PASSWORD=revision_pass_2024
+DB_PASSWORD=***REDACTED***
 \`\`\`
 
 \`\`\`php

@@ -110,7 +110,7 @@ src/pages/AdminDashboard.tsx                         # remplacé par admin/Stats
 ```bash
 cd /Users/luciennepascal/Desktop/01_Projets/NetRevision/revision-reseaux/
 mkdir -p backups
-docker exec revision-mysql mysqldump -u revision_user -prevision_pass_2024 revision_reseaux > backups/pre-admin-feature-$(date +%Y%m%d-%H%M%S).sql
+docker exec revision-mysql mysqldump -u revision_user -p***REDACTED*** revision_reseaux > backups/pre-admin-feature-$(date +%Y%m%d-%H%M%S).sql
 ls -lah backups/ | tail -3
 ```
 
@@ -296,7 +296,7 @@ Expected : succès, "Migrated to Version20260525000000".
 - [ ] **Step 7 : Vérifier en BDD**
 
 ```bash
-docker exec revision-mysql mysql -u revision_user -prevision_pass_2024 revision_reseaux -e "SHOW COLUMNS FROM user LIKE 'deleted_at'; DESCRIBE admin_audit_log;"
+docker exec revision-mysql mysql -u revision_user -p***REDACTED*** revision_reseaux -e "SHOW COLUMNS FROM user LIKE 'deleted_at'; DESCRIBE admin_audit_log;"
 ```
 
 Expected : `deleted_at` présent dans `user`, table `admin_audit_log` avec colonnes attendues.
@@ -3826,7 +3826,7 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>"
 ```bash
 ssh openclaw@46.202.168.181
 cd /home/openclaw/netrevision
-docker exec revision-mysql mysqldump -u revision_user -prevision_pass_2024 revision_reseaux > backups/pre-admin-prod-$(date +%Y%m%d-%H%M%S).sql
+docker exec revision-mysql mysqldump -u revision_user -p***REDACTED*** revision_reseaux > backups/pre-admin-prod-$(date +%Y%m%d-%H%M%S).sql
 ls -lah backups/ | tail -3
 ```
 
