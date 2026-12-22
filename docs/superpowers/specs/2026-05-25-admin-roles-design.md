@@ -427,7 +427,7 @@ Aucune modification du pipeline existant :
 
 ```bash
 # 1. Backup BDD obligatoire (règle CLAUDE.md)
-docker exec revision-mysql mysqldump -u revision_user -prevision_pass_2024 revision_reseaux > backups/pre-admin-feature.sql
+docker exec revision-mysql mysqldump -u revision_user -p***REDACTED*** revision_reseaux > backups/pre-admin-feature.sql
 
 # 2. Pipeline normal
 ./deploy.sh
